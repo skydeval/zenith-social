@@ -425,7 +425,7 @@ function QuoteBody(props: {record: EmbeddedRecord; depth: number; noLink?: boole
  * A quote of a post across a block. Which way the block runs can't be told
  * from a quote, so the card just says Blocked. While a Reveal switch has
  * blocks ignored, the quoted post is read past the block and shows in the
- * card's place, read-only and not linked.
+ * card's place, read-only, still linked so its post and thread can be read.
  */
 function BlockedQuote(props: {uri: string; depth: number}) {
   const {bridge} = useApp()
@@ -447,7 +447,7 @@ function BlockedQuote(props: {uri: string; depth: number}) {
               <span>{modWords().marker}. Read-only.</span>
             </div>
           </Show>
-          <Quote record={modRec()!} depth={props.depth} noLink />
+          <Quote record={modRec()!} depth={props.depth} />
         </div>
       }
     >
