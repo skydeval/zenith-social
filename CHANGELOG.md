@@ -5,6 +5,13 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.30] - 2026-12-12
+
+### Fixed
+
+- Editing a picture's alt text in the middle no longer sends the cursor to
+  the end after each letter.
+
 ## [0.3.29] - 2026-12-12
 
 ### Fixed
