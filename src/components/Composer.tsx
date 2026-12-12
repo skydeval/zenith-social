@@ -1098,6 +1098,8 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
           const imageLabels = labels()
           /* Who it's posted as, read before it's sent (as post() reads it): the front follows after. */
           const chosen = fronterChoice(c.queryClient, c.did)
+          /* Everyone deselected here (not just not loaded yet): the front clears too, so the next post doesn't pick them again. */
+          const cleared = !chosen.length && postingState().touched && postingState().did === c.did
           /* From a system account, its own front follows inside the send; this account's front isn't touched. */
           const fromOther = asOther()
           return coreSend(bridge, target, body, (s) => composer.setState(s), attached, {
@@ -1114,7 +1116,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
             quotes: t.replyTo ? undefined : quotes(),
             langs: lang() ? lang().split(',').filter(Boolean) : undefined,
           }).then((uris) => {
-            if (!fromOther) void frontAfterPost({did: c.did, pdsClient: c.pdsClient, queryClient: c.queryClient}, uris[0], chosen).catch(() => showError('Posted, but who’s fronting couldn’t be updated.'))
+            if (!fromOther) void frontAfterPost({did: c.did, pdsClient: c.pdsClient, queryClient: c.queryClient}, uris[0], chosen, cleared).catch(() => showError('Posted, but who’s fronting couldn’t be updated.'))
             return uris
           })
         },

@@ -115,8 +115,9 @@ async function writeFront(w: Writer, previous: IdentityAnswer<PluralFront>, chos
 }
 
 /** After a public post as `chosen`: the front follows (read again and retried once if it changed meanwhile). */
-export async function frontAfterPost(w: Writer, postUri: string | undefined, chosen: readonly string[]) {
-  if (!postUri || isPrivatePostUri(postUri) || isHidden(postUri) || !chosen.length) return
+export async function frontAfterPost(w: Writer, postUri: string | undefined, chosen: readonly string[], cleared = false) {
+  /* Nobody chosen leaves the front alone, unless they were deselected: then nobody's fronting any more. */
+  if (!postUri || isPrivatePostUri(postUri) || isHidden(postUri) || (!chosen.length && !cleared)) return
   try {
     await writeFront(w, await readFront(w), chosen)
   } catch (e) {
