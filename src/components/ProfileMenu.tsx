@@ -253,7 +253,7 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
         open={confirmUmbraeBlock()}
         onClose={() => setConfirmUmbraeBlock(false)}
         title="Block in Umbrae?"
-        description="Blocked accounts cannot reply in your threads, mention you, or otherwise interact with you. The block stays in Umbrae, so it isn’t published on your public account. They’re also taken out of your Umbrae groups and followers."
+        description="They won’t see your Umbrae posts, groups or profile, and they’re taken out of your Umbrae groups and followers. You won’t see them in Zenith Social. The block stays in Umbrae, so it isn’t published on your public account, which means it doesn’t cover your public posts: they can still see, reply to, quote and mention those on Bluesky, though Zenith Social hides that from you."
       >
         <div class="dialog-actions">
           <button type="button" class="btn" onClick={() => setConfirmUmbraeBlock(false)}>
