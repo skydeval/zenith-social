@@ -371,7 +371,9 @@ export function PostCard(rawProps: {
           {(by) => (
             <div class="post-context">
               <RepostIcon />
-              <A href={profilePath(by().handle)}>Reposted by {displayName(by())}</A>
+              <A href={profilePath(by().handle)}>
+                Reposted by <HoverCard actor={by().did}>{displayName(by())}</HoverCard>
+              </A>
             </div>
           )}
         </Show>
