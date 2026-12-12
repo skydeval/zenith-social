@@ -5,6 +5,15 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.28] - 2026-12-12
+
+### Fixed
+
+- Blocking someone in Umbrae now says what the block covers: your Umbrae
+  posts, groups and profile. It no longer says they can't reply to you or
+  mention you, since an Umbrae block doesn't reach your public posts on
+  Bluesky (Zenith Social still hides those from you).
+
 ## [0.3.27] - 2026-12-12
 
 ### Added
