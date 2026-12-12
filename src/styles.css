@@ -1179,7 +1179,7 @@ a.tag:hover { text-decoration: underline; }
 .quote-missing { color: var(--muted); font-size: calc(0.875rem * var(--fs)); }
 .quote-covered { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); font-size: calc(0.875rem * var(--fs)); }
 .quote-cover-show { font-weight: 600; }
-.quote-cover-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: calc(0.8125rem * var(--fs)); }
+.quote-cover-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: calc(0.875rem * var(--fs)); }
 .quote-blocked { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .quote-blocked-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .quote-shown { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
