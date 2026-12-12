@@ -1583,8 +1583,16 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                       }}
                     </For>
                   </ul>
-                  <Show when={images().find((im) => im.source.id === altFor())} keyed>
-                    {(img) => {
+                  {/* Keyed by the picture's id, not its record: typing replaces the record, and a new panel would lose the cursor. */}
+                  <Show when={images().some((im) => im.source.id === altFor()) ? altFor() : undefined} keyed>
+                    {(picId) => {
+                      const found = () => images().find((im) => im.source.id === picId)
+                      const img = {
+                        source: found()!.source,
+                        get alt() {
+                          return found()?.alt ?? ''
+                        },
+                      }
                       const n = () => images().findIndex((im) => im.source.id === img.source.id) + 1
                       const close = () => {
                         const id = img.source.id
