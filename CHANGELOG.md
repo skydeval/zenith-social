@@ -5,6 +5,13 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.29] - 2026-12-12
+
+### Fixed
+
+- Deselecting every member to post as the account alone now also clears
+  who's fronting, so the next post no longer picks the last member again.
+
 ## [0.3.28] - 2026-12-12
 
 ### Fixed
