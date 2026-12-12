@@ -43,6 +43,7 @@ export function toggleFavoriteEmoji(text: string): boolean {
 
 /* The picker draws custom entries as pictures: this draws the emoji text itself, with the device's own emoji font. */
 export function emojiPicture(text: string): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${Math.max(1, [...text].length) * 24} 28"><text x="50%" y="22" font-size="22" text-anchor="middle">${text}</text></svg>`
+  /* One emoji wide however many code points it takes (a skin tone, a ZWJ sequence), so it's drawn as big as the picker's own. */
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28"><text x="50%" y="23" font-size="24" text-anchor="middle">${text}</text></svg>`
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }

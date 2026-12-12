@@ -123,7 +123,9 @@ export function EmojiPopover(props: {anchor: HTMLElement; onPick: (emoji: string
       provideContextMenu(host, (x, y) => {
         const hit = picker.shadowRoot?.elementFromPoint(x, y)?.closest<HTMLElement>('[id^="emo-"]')
         if (!hit) return false
-        const text = textOf(hit.id.slice(4))
+        /* A favourite is a picture: its text is looked up by name. Any other emoji is shown as text, with the skin tone chosen (its id is always the untoned one). */
+        const shown = hit.querySelector('img') ? undefined : hit.textContent?.trim()
+        const text = shown || textOf(hit.id.slice(4))
         if (!text) return false
         const pinned = favoriteEmoji().includes(text)
         return openContextMenu({
