@@ -25,6 +25,7 @@ import {forgetThread, heldLensAnswer, lateBranches, threadsReread, loadLensThrea
 import type {PostView} from '../types'
 import {LayerSettled, useScrollRoot} from '../state/scroll-root'
 import {setScreenTitle} from '../state/titles'
+import {accountLabel} from '../state/handles'
 import {handlesIn, replyPlace} from '../lib/reply-place'
 import {focusAfter} from '../lib/focus'
 import {usePinnedAnchor} from '../state/pin-anchor'
@@ -489,10 +490,15 @@ export function Thread(props: {uri?: string}) {
     on(anchorUri, (u) => {
       const a = anchor()
       if (!u || !a || !isPost(a)) return
-      setScreenTitle(`Post by @${a.value.post.author.handle}`)
       pinned.start()
     }),
   )
+  /* The tab title: the author's handle, looked up from their account when the answer only says "handle.invalid". */
+  const titleText = createMemo(() => {
+    const a = anchor()
+    return a && isPost(a) ? `Post by ${accountLabel(a.value.post.author.did, a.value.post.author.handle)}` : undefined
+  })
+  createEffect(on(titleText, (t) => t && setScreenTitle(t)))
   createEffect(on([settled, () => parents().length], () => pinned.pin(), {defer: true}))
   const watchAncestors = (el: HTMLOListElement) => pinned.watch(el)
 
