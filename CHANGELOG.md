@@ -5,6 +5,23 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.39] - 2026-12-13
+
+### Added
+
+- While writing a thread you can add a post anywhere: the + under each
+  post adds a new one straight after it. Each post shows where it sits
+  in the thread (2/5).
+
+### Changed
+
+- The format and media buttons sit under the post you're writing, and
+  that post's text is larger than the rest of the thread. The buttons
+  are closer together, so they fit on one row.
+- The first post's character count sits under it, like the other posts'.
+- "Remove post" is now "Delete". Deleting a post with something in it
+  asks first, and says the rest of the thread stays.
+
 ## [0.3.38] - 2026-12-12
 
 ### Fixed
