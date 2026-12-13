@@ -425,6 +425,30 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   /* The post the cursor was last in (undefined: the first): the toolbar's pictures, GIF, emoji and styles go there. */
   const [activePost, setActivePost] = createSignal<string>()
   const activeMore = () => (activePost() ? more().find((x) => x.id === activePost()) : undefined)
+  /* A new later post goes straight after the given post (none: the first post), so one can go anywhere in the thread. */
+  const addPostAfter = (afterId?: string) => {
+    const id = nanoid()
+    setMore((all) => {
+      const at = afterId ? all.findIndex((x) => x.id === afterId) + 1 : 0
+      return [...all.slice(0, at), {id, text: '', images: []}, ...all.slice(at)]
+    })
+    /* Straight into the new post (focus moves on purpose here, so it's not left to focusAfter). */
+    requestAnimationFrame(() => document.getElementById(`compose-more-${id}`)?.focus())
+  }
+  /*
+   * The format and media buttons sit under the post being written, moving
+   * as the cursor does in a thread (a single post looks the same).
+   */
+  let toolsEl: HTMLDivElement | undefined
+  let barEl: HTMLDivElement | undefined
+  createEffect(() => {
+    const id = activeMore()?.id
+    more()
+    if (!toolsEl) return
+    const slot = document.getElementById(`${uid}-tools-${id ?? 'first'}`)
+    const to = slot ?? barEl
+    if (to && toolsEl.parentElement !== to) to.prepend(toolsEl)
+  })
   const removeMore = (id: string) => {
     if (activePost() === id) setActivePost(undefined)
     const at = more().findIndex((x) => x.id === id)
@@ -1496,6 +1520,8 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   }}
                   value={text()}
                   onInput={setText}
+                  /* The post being written reads large; the thread's others go small. */
+                  small={!!activeMore()}
                   onFocus={(el) => {
                     activeField = el
                     setActivePost(undefined)
@@ -1875,6 +1901,24 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                 <Show when={t().quote}>
                   {(q) => <ComposeQuote post={q()} />}
                 </Show>
+                <div class="cmp-tools-slot" id={`${uid}-tools-first`} />
+                {/* The first post's count sits under it, as each later post's does, so a single post and a thread look the same. */}
+                <div class="cmp-more-foot">
+                    <CharRing id={`${uid}-compose-count`} left={left()} limit={MAX_GRAPHEMES} post={more().length ? 1 : undefined} />
+                    <Show when={more().length}>
+                      <span class="cmp-thread-n">
+                        <span aria-hidden="true">1/{more().length + 1}</span>
+                        <span class="sr">Post 1 of {more().length + 1}</span>
+                      </span>
+                    </Show>
+                    <button type="button" class="tool cmp-add-here" aria-label="Add a post after post 1" title="Add a post after this one" onClick={() => addPostAfter()}>
+                      <PlusIcon />
+                    </button>
+                    {/* The first post can't be deleted: its place is kept so the +s line up. */}
+                    <span class="cmp-link cmp-foot-spacer" aria-hidden="true">
+                      Delete
+                    </span>
+                  </div>
               </div>
             </div>
             <Index each={more()}>
@@ -1890,7 +1934,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                     <ComposeField
                       id={`compose-more-${p().id}`}
                       ref={styleMenu}
-                      small
+                      small={activePost() !== p().id}
                       value={p().text}
                       limit={MAX_GRAPHEMES}
                       onFocus={(el) => {
@@ -1908,11 +1952,31 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                       onLink={(link) => setMore((all) => all.map((x) => (x.id === p().id && x.link !== link ? {...x, link} : x)))}
                       onDismiss={(link) => setMore((all) => all.map((x) => (x.id === p().id ? {...x, link: undefined, noCards: [...(x.noCards ?? []), link]} : x)))}
                     />
+                    <div class="cmp-tools-slot" id={`${uid}-tools-${p().id}`} />
                     <div class="cmp-more-foot">
                       <CharRing id={`compose-more-${p().id}-count`} left={MAX_GRAPHEMES - graphemes(p().text)} limit={MAX_GRAPHEMES} post={i + 2} />
+                      <span class="cmp-thread-n">
+                        <span aria-hidden="true">
+                          {i + 2}/{more().length + 1}
+                        </span>
+                        <span class="sr">
+                          Post {i + 2} of {more().length + 1}
+                        </span>
+                      </span>
+                      {/* A new post straight after this one. */}
+                      <button
+                        type="button"
+                        class="tool cmp-add-here"
+                        aria-label={`Add a post after post ${i + 2}`}
+                        title="Add a post after this one"
+                        onClick={() => addPostAfter(p().id)}
+                      >
+                        <PlusIcon />
+                      </button>
                       <button
                         type="button"
                         class="cmp-link"
+                        aria-label={`Delete post ${i + 2}`}
                         onClick={() => {
                           /* An empty post goes at once; one with anything in it asks first. */
                           const post = p()
@@ -1920,7 +1984,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                           else removeMore(post.id)
                         }}
                       >
-                        Remove post {i + 2}
+                        Delete
                       </button>
                     </div>
                   </div>
@@ -1981,8 +2045,17 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                 }}
               />
             </Show>
-            <div class="cmp-bar">
-              <div class="cmp-tools" role="toolbar" aria-label={more().length ? `Add to post ${activeN()}` : 'Add to your post'} onKeyDown={toolbarKeys} ref={rovingToolbar}>
+            <div class="cmp-bar" ref={barEl}>
+              <div
+                class="cmp-tools"
+                role="toolbar"
+                aria-label={more().length ? `Add to post ${activeN()}` : 'Add to your post'}
+                onKeyDown={toolbarKeys}
+                ref={(el) => {
+                  toolsEl = el
+                  rovingToolbar(el)
+                }}
+              >
                 <div class="tool-group">
                 <Show when={canAddPictures()}>
                   <label class="tool" title={activeImages().length || activeMore() ? `Add images${more().length ? ` to post ${activeN()}` : ''}` : 'Add images or a video'}>
@@ -2052,7 +2125,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                 </button>
                 </div>
                 {/* Text styles: one block, which moves to the next line as a whole when there isn't room. */}
-                <div class="tool-group" role="group" aria-label="Text style">
+                <div class="tool-group tool-styles" role="group" aria-label="Text style">
                 <For each={STYLES}>
                   {(st) => (
                     <button
@@ -2077,20 +2150,6 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                 </div>
               </div>
               <div class="cmp-send">
-                <button
-                  type="button"
-                  class="tool cmp-add-post"
-                  aria-label="Add another post to the thread"
-                  title="Add another post"
-                  onClick={() => {
-                    const id = nanoid()
-                    setMore((all) => [...all, {id, text: '', images: []}])
-                    /* Straight into the new post (focus moves on purpose here, so it's not left to focusAfter). */
-                    requestAnimationFrame(() => document.getElementById(`compose-more-${id}`)?.focus())
-                  }}
-                >
-                  <PlusIcon />
-                </button>
                 <label class="sr" for={`${uid}-compose-lang`}>
                   Post language
                 </label>
@@ -2119,7 +2178,6 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                     setSettings('languages', 'postLanguageHistory', (h) => [v, ...h.filter((x) => x !== v)].slice(0, 6))
                   }}
                 />
-                <CharRing id={`${uid}-compose-count`} left={left()} limit={MAX_GRAPHEMES} post={more().length ? 1 : undefined} />
                 <button type="submit" class="btn primary cmp-post-btn" aria-disabled={!canSend()}>
                   {t().replyTo ? 'Reply' : 'Post'}
                 </button>
@@ -2140,7 +2198,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
             </Show>
             <Show when={removeAsk()}>
               {(r) => (
-                <Dialog open onClose={() => setRemoveAsk(undefined)} title={`Remove post ${r().n}?`} description="What you wrote in it will be lost.">
+                <Dialog open onClose={() => setRemoveAsk(undefined)} title={`Delete post ${r().n}?`} description="What you wrote in this post will be lost. The rest of the thread stays.">
                   <div class="dialog-actions">
                     <button type="button" class="btn" ref={(el) => queueMicrotask(() => el.focus())} onClick={() => setRemoveAsk(undefined)}>
                       Cancel
@@ -2154,7 +2212,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                         removeMore(id)
                       }}
                     >
-                      Remove post {r().n}
+                      Delete
                     </button>
                   </div>
                 </Dialog>

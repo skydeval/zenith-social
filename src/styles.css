@@ -1806,7 +1806,12 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 /* In a thread being written, the post the toolbar works on: its picture ringed in the accent. */
 .cmp-post.cmp-active > :first-child .avatar { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
 @media (forced-colors: active) { .cmp-post.cmp-active > :first-child .avatar { outline: 2px solid Highlight; outline-offset: 2px; } }
-.cmp-more-foot { display: flex; align-items: center; justify-content: space-between; }
+.cmp-more-foot { display: flex; align-items: center; gap: 0.75rem; }
+.cmp-more-foot > button:first-of-type { margin-left: auto; }
+.cmp-add-here { width: 2rem; height: 2rem; }
+.cmp-foot-spacer { visibility: hidden; }
+/* Where the post sits in the thread (2/5), in the middle of the row, lettered like its Delete. */
+.cmp-thread-n { flex: 1; text-align: center; color: var(--accent); font-size: calc(0.875rem * var(--fs)); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* The text box: the real one, with its text drawn again behind it in colour. */
 .cf { display: grid; position: relative; }
@@ -1868,9 +1873,20 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 /* The bar: tools on the left, language, count and Post on the right. */
 .cmp-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding-top: 8px; border-top: 1px solid var(--line); }
 .cmp-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-left: -6px; }
+.cmp-tools-slot:not(:empty) { padding-top: 6px; }
+.cmp-bar > .cmp-send:first-child { margin-left: auto; }
 /* Each group stays together; a group that doesn't fit goes to the next line whole. */
 .tool-group { display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; }
 .tool { position: relative; display: inline-grid; place-items: center; min-width: 38px; height: 38px; padding: 0 6px; border: 0; border-radius: 10px; background: none; color: var(--accent); font: inherit; cursor: pointer; }
+.tool-styles { gap: 0; }
+.tool-styles .tool { min-width: 28px; padding: 0 1px; }
+/* The warning and spoiler buttons after the divider, as close as the styles. */
+.tool-sep ~ .tool { min-width: 28px; padding: 0 1px; }
+/* Under a thread post the bar is narrower: the groups sit closer so it stays one row. */
+.cmp-tools-slot .cmp-tools { gap: 4px 4px; }
+.cmp-tools-slot .tool-group { gap: 0; }
+/* It starts under the avatar, as the bar at the bottom does, for the room. */
+.cmp-tools-slot { margin-left: -52px; }
 .tool .icon { width: 21px; height: 21px; }
 .tool:hover { filter: brightness(1.3); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .tool:focus-visible, .tool:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -1890,7 +1906,7 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .cmp-send { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin-left: auto; min-width: 0; max-width: 100%; }
 /* In a narrow column the language picker gives way first, so Post always fits. */
 .cmp-send .pill-lang { min-width: 0; flex: 0 1 auto; width: auto; max-width: 100%; text-overflow: ellipsis; }
-.cmp-send .cmp-post-btn, .cmp-send .cmp-count, .cmp-send .cmp-add-post { flex: none; }
+.cmp-send .cmp-post-btn, .cmp-send .cmp-count { flex: none; }
 .pill-lang { background: none; color: var(--accent); }
 .cmp-count { position: relative; display: inline-grid; place-items: center; width: 34px; height: 34px; }
 .cmp-count svg { position: absolute; inset: 0; transform: rotate(-90deg); }
