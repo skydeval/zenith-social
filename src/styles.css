@@ -1480,7 +1480,31 @@ html.resizing, html.resizing * { cursor: col-resize !important; user-select: non
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 html.dragging, html.dragging * { cursor: grabbing !important; user-select: none; }
+/*
+ * The marks in the gap before each column (Deck.tsx GutterMark): zero wide,
+ * pulled 5px back each way so the row's 10px gaps add up as before and the
+ * mark sits on the gap's centre. They never take the pointer: a press there
+ * reaches the deck, which pans.
+ */
+.gutter-mark { position: relative; flex: none; width: 0; margin-inline: -5px; pointer-events: none; z-index: 1; }
+.gutter-pinch { position: absolute; left: 50%; overflow: visible; }
+.gutter-pinch.top { top: -4px; transform: translateX(-50%); }
+.gutter-pinch.bottom { bottom: -4px; transform: translateX(-50%) scaleY(-1); }
+.gutter-pinch path { stroke-linejoin: round; }
+.gutter-pinch .fill { fill: var(--accent); stroke: var(--accent); stroke-width: 4px; }
+/*
+ * The outline is a shade of the mark's own accent, so the two go together:
+ * a pale tint on light themes, a deep shade on dark, a gentler one on dim.
+ */
+:root { --mark-ring: color-mix(in srgb, var(--accent) 30%, white); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --mark-ring: color-mix(in srgb, var(--accent) 40%, black); }
+}
+:root[data-theme="dark"] { --mark-ring: color-mix(in srgb, var(--accent) 40%, black); }
+:root[data-theme="dim"] { --mark-ring: color-mix(in srgb, var(--accent) 62%, black); }
+.gutter-pinch .ring { fill: var(--mark-ring); stroke: var(--mark-ring); stroke-width: 7px; }
 @media (max-width: 720px) {
+  .gutter-mark { display: none; }
   .deck-row { overflow-x: auto; scroll-snap-type: x mandatory; }
   .menu-wrap { flex-basis: min(85vw, 320px); scroll-snap-align: start; }
   .resizer { display: none; }

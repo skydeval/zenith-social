@@ -73,6 +73,7 @@ import {MenuIcon, BackIcon, BookmarkIcon, GearIcon, PinIcon, RefreshIcon, Slider
 import {inboxUnreadTotal} from '../state/mod-inbox'
 import {canReveal} from '../state/moderate'
 import {asterLabels, asterSwitch, modWords, revealModeSwitch, setAster, setRevealMode} from '../state/reveal-mode'
+import {DEPTH, pinchPath} from '../lib/gutter-mark'
 
 const KryphocronThread = lazy(() => import('../screens/KryphocronThread').then((m) => ({default: m.KryphocronThread})))
 const ComposeEditor = lazy(() => import('./Composer').then((m) => ({default: m.ComposeEditor})))
@@ -599,9 +600,15 @@ export function Columns(props: {page: () => JSX.Element}) {
     <>
       <For each={deckSlots()}>
         {(slot, index) => (
-          <Show when={slot.kind !== 'empty'} fallback={<EmptyColumn index={index()} />}>
-            <Column slot={slot as Exclude<Slot, {kind: 'empty'}>} index={index} page={props.page} pageTitle={pageTitle} />
-          </Show>
+          <>
+            {/* Before every real column, so never after the last one (an empty placeholder column gets none): the first one's sits between it and the menu. */}
+            <Show when={slot.kind !== 'empty'}>
+              <GutterMark edge={index() === 0} />
+            </Show>
+            <Show when={slot.kind !== 'empty'} fallback={<EmptyColumn index={index()} />}>
+              <Column slot={slot as Exclude<Slot, {kind: 'empty'}>} index={index} page={props.page} pageTitle={pageTitle} />
+            </Show>
+          </>
         )}
       </For>
       <p class="sr" role="status" aria-live="polite">
@@ -616,6 +623,32 @@ export function Columns(props: {page: () => JSX.Element}) {
         )}
       </Show>
     </>
+  )
+}
+
+/*
+ * The safe place to grab and pan the deck: a mark at the top and bottom of
+ * the gap before a column, in the accent colour. It takes no room in the
+ * row (zero wide, pulled back over the gap) and never catches the pointer,
+ * so a press there still pans the deck. Decoration only.
+ */
+const MARK_W = 40
+const MARK_PAD = 4
+function GutterMark(props: {edge: boolean}) {
+  const d = () => pinchPath(props.edge)
+  const box = `${-MARK_W / 2} ${-MARK_PAD} ${MARK_W} ${DEPTH + MARK_PAD * 2}`
+  return (
+    <span class="gutter-mark" aria-hidden="true">
+      <For each={['top', 'bottom'] as const}>
+        {(at) => (
+          <svg class={`gutter-pinch ${at}`} width={MARK_W} height={DEPTH + MARK_PAD * 2} viewBox={box}>
+            {/* A ring in the column colour first, then the mark over it. */}
+            <path class="ring" d={d()} />
+            <path class="fill" d={d()} />
+          </svg>
+        )}
+      </For>
+    </span>
   )
 }
 
