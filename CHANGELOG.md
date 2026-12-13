@@ -5,6 +5,16 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.40] - 2026-12-13
+
+### Added
+
+- "Open a new column?" next to Post. Left unticked, as it starts, the
+  composer closes once you post and everything stays where it is, with
+  "Your post was sent" and View; a reply shows in the thread it answers.
+  Tick it to open your post in a new column, as before. Your choice is
+  remembered on this device.
+
 ## [0.3.39] - 2026-12-13
 
 ### Added
