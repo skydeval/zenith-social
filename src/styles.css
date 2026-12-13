@@ -1177,6 +1177,15 @@ a.tag:hover { text-decoration: underline; }
 .quote { position: relative; margin-top: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
 .quote:hover { border-color: var(--muted); }
 .quote-missing { color: var(--muted); font-size: calc(0.875rem * var(--fs)); }
+/* Blocked through lists (BlockingListText): the line, then the lists as bullets under it. */
+.blocking-lists { display: grid; gap: 4px; }
+.blocking-lists-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.blocking-lists ul { margin: 0; padding-left: 1.4em; list-style: disc; display: grid; gap: 2px; }
+.blocking-lists ul[hidden] { display: none; }
+/* The same size as the note around it; the lists' names without an underline (it comes back on hover and focus, so they still read as links). */
+.blocking-lists, .blocking-lists ul, .blocking-lists li, .blocking-lists a { font-size: inherit; }
+.blocking-lists a { text-decoration: none; }
+.blocking-lists a:hover, .blocking-lists a:focus-visible { text-decoration: underline; }
 .quote-covered { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); font-size: calc(0.875rem * var(--fs)); }
 .quote-cover-show { font-weight: 600; }
 .quote-cover-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: calc(0.875rem * var(--fs)); }

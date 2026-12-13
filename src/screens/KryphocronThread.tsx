@@ -1,7 +1,8 @@
 import {useParams} from '@solidjs/router'
 import {usePinnedAnchor} from '../state/pin-anchor'
 import {yourRepliesFirst} from '../lib/your-replies-first'
-import {blockedItemText} from '../lib/blocked-text'
+import {blockedItemText, theyBlockOnly} from '../lib/blocked-text'
+import {BlockingListText} from '../components/BlockingListText'
 import {createEffect, createMemo, createResource, createSignal, Match, on, onCleanup, onMount, Show, Switch} from 'solid-js'
 
 import {fetchPrivateThreadV2} from '#/horizon/private/thread/fetch'
@@ -49,7 +50,14 @@ function Unavailable(props: {item: V2Item; waiting?: boolean}) {
     if (t.endsWith('#threadItemNoUnauthenticated')) return 'This post is only shown to signed-in readers.'
     return 'This post was deleted or is not available to you.'
   }
-  return <div class="post post-hidden">{text()}</div>
+  return (
+    <div class="post post-hidden">
+      {/* Blocked only by them: which block list it is, when it's one they subscribe to. */}
+      <Show when={props.item.value.$type.endsWith('#threadItemBlocked') && theyBlockOnly(props.item.value)} fallback={text()}>
+        {(did) => <BlockingListText did={did()} fallback={text()} what="post" />}
+      </Show>
+    </div>
+  )
 }
 
 /**

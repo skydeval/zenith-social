@@ -1,4 +1,5 @@
 import {A, useParams, useSearchParams} from '@solidjs/router'
+import {BlockingListText} from '../components/BlockingListText'
 import {RevealProfileButton} from '../components/RevealPanel'
 import {asterLabels, ignoringBlocks, modWords, revealMode} from '../state/reveal-mode'
 import {canReveal} from '../state/moderate'
@@ -521,7 +522,10 @@ export function Profile(props: {actor?: string}) {
                   <span>You blocked this account.</span>
                 </Show>
                 <Show when={blocksYou(p())}>
-                  <span>This account is blocking you.</span>
+                  {/* Which block list, when it's one they subscribe to that you're on. */}
+                  <span>
+                    <BlockingListText did={p().did} fallback="This account is blocking you." what="profile" />
+                  </span>
                 </Show>
               </p>
             </Show>

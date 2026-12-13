@@ -30,7 +30,8 @@ import {handlesIn, replyPlace} from '../lib/reply-place'
 import {focusAfter} from '../lib/focus'
 import {usePinnedAnchor} from '../state/pin-anchor'
 import {yourRepliesFirst} from '../lib/your-replies-first'
-import {blockedItemText} from '../lib/blocked-text'
+import {blockedItemText, theyBlockOnly} from '../lib/blocked-text'
+import {BlockingListText} from '../components/BlockingListText'
 
 /*
  * A thread: parents above, the post, then replies in your
@@ -72,7 +73,10 @@ function Missing(props: {item: ThreadItem}) {
   }
   return (
     <div class="post post-hidden">
-      {text()}
+      {/* Blocked only by them: which block list it is, when it's one they subscribe to. */}
+      <Show when={theyBlockOnly(props.item.value)} fallback={text()}>
+        {(did) => <BlockingListText did={did()} fallback={text()} what="post" />}
+      </Show>
       {/* Reveal (Cairn-Mod): a blocked post's thread, for holders of the moderation service's reveal role. */}
       <Show when={props.item.value.$type === 'app.bsky.unspecced.defs#threadItemBlocked'}>
         <RevealThread uri={props.item.uri} />

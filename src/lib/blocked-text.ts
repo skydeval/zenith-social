@@ -13,3 +13,9 @@ export function blockedItemText(value: unknown): string {
   if (v?.blockedBy) return 'Post from an account that blocked you.'
   return 'Post hidden by a block between its author and someone in this thread.'
 }
+
+/** The author's account, when only they block you (you don't block them): then their block may come from a list they subscribe to. */
+export function theyBlockOnly(value: unknown): string | undefined {
+  const a = (value as {author?: {did?: string; viewer?: {blocking?: string; blockedBy?: boolean}}} | undefined)?.author
+  return a?.viewer?.blockedBy && !a.viewer.blocking && a.did ? a.did : undefined
+}

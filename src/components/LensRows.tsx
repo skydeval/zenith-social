@@ -1,4 +1,6 @@
 import {i18n} from '@lingui/core'
+import {BlockingListText} from './BlockingListText'
+import {didOfUri} from '../state/blocked-by-list'
 import {createRoot, createSignal, createUniqueId, onCleanup, Show} from 'solid-js'
 
 import {getCurrentClients} from '#/horizon/routing/current-clients'
@@ -119,7 +121,12 @@ export function LensGap(props: {gap: GapInfo; queueId?: string; anchor?: boolean
       when={modShown()}
       fallback={
         <div class="post post-hidden lens-gap" classList={{anchor: !!props.anchor}} role="group" aria-labelledby={`${gid}-t`}>
-          <span id={`${gid}-t`}>{textOf(props.gap)}</span>
+          <span id={`${gid}-t`}>
+            {/* Blocked by them (or not known which way): which block list it is, when it's one they subscribe to that you're on. */}
+            <Show when={props.gap.gap === 'blocking-you' || props.gap.gap === 'block-state-unknown'} fallback={textOf(props.gap)}>
+              <BlockingListText did={didOfUri(props.gap.uri)} fallback={textOf(props.gap)} what="post" />
+            </Show>
+          </span>
           <span class="lens-gap-actions">
             <Show when={mod().status === 'error' || (mod().status === 'done' && !modShown())}>
               <span class="muted">{mod().status === 'error' ? i18n._(ROW_FAILED) : 'Still unavailable'}</span>
