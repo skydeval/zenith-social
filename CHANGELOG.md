@@ -5,6 +5,20 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.33] - 2026-12-12
+
+### Added
+
+- Scroll grabbers: small marks in your accent colour at the top and bottom
+  of the gap between two columns (and between the menu and the first
+  column). They show the safe place to grab and drag the columns sideways
+  without picking up a column.
+
+### Fixed
+
+- Emoji in Favorites look the same as in their own category, in the
+  picker's emoji style and at full size.
+
 ## [0.3.32] - 2026-12-12
 
 ### Fixed
