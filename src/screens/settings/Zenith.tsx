@@ -74,7 +74,7 @@ export function ZenithSettings() {
         <Toggle
           id="joined-label"
           label="Show when accounts joined"
-          description="The “Joined Apr ’23” label on profiles and posts, from the date Bluesky gives for the account. Turn it off if you use a labeler for this instead."
+          description="The “Joined Apr ’23” label on profiles and posts."
           checked={settings.joinedLabel !== false}
           onChange={(v) => setSettings('joinedLabel', v)}
         />
