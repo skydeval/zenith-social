@@ -27,7 +27,7 @@ import {ProfileActions} from '../components/ProfileActions'
 import {ProfileMenu} from '../components/ProfileMenu'
 import {RichText} from '../components/RichText'
 import {PrivateAccountTag} from '../components/PrivateAccountRequest'
-import {joinedDate, JoinedPill} from '../components/JoinedPill'
+import {shownJoinedDate, JoinedPill} from '../components/JoinedPill'
 import type {ProfileTab} from '../horizon/feeds'
 import type {ProfileDetailed} from '../types'
 import {altForImage} from '#/horizon/profile-alt/parse'
@@ -576,7 +576,7 @@ export function Profile(props: {actor?: string}) {
             {/* Across a block, no labels either (nor the joined date). */}
             <Show when={!blockWalled(p()) && moderateProfileView(p()).labels}>
               {(labels) => (
-                <Show when={labels().length || joinedDate(p().createdAt)}>
+                <Show when={labels().length || shownJoinedDate(p().createdAt)}>
                   <ul class="label-notes profile-labels" aria-label="Labels on this account">
                     {/* When they joined, from Bluesky. */}
                     <JoinedPill createdAt={p().createdAt} />

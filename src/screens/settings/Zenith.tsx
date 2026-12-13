@@ -71,6 +71,13 @@ export function ZenithSettings() {
           checked={settings.viewCounts}
           onChange={(v) => setSettings('viewCounts', v)}
         />
+        <Toggle
+          id="joined-label"
+          label="Show when accounts joined"
+          description="The “Joined Apr ’23” label on profiles and posts, from the date Bluesky gives for the account. Turn it off if you use a labeler for this instead."
+          checked={settings.joinedLabel !== false}
+          onChange={(v) => setSettings('joinedLabel', v)}
+        />
       </Group>
       {/* Only where the host offers it: in a plain browser, a link opens as the browser opens links. */}
       <Show when={inApp()}>

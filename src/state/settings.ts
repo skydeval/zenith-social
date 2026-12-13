@@ -75,6 +75,8 @@ export type AppSettings = {
   playerMini: boolean
   /** Settings › Zenith: your own opened post's view count, when Bluesky sends it. Off unless turned on. */
   viewCounts: boolean
+  /** Settings › Zenith: the built-in "Joined Apr ’23" label on profiles and posts. On unless turned off (someone may use a labeler for it instead). */
+  joinedLabel: boolean
 }
 
 export type LabelLook = 'outline' | 'soft' | 'solid'
@@ -171,6 +173,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   playerOn: true,
   playerMini: false,
   viewCounts: false,
+  joinedLabel: true,
 }
 
 const key = (did: string) => `zenith:settings:${did}`

@@ -18,6 +18,11 @@ export function joinedDate(createdAt: string | undefined): Date | undefined {
   return d
 }
 
+/** The date the built-in label shows, or undefined when it's off (Settings › Zenith) or there's no plausible date. */
+export function shownJoinedDate(createdAt: string | undefined): Date | undefined {
+  return settings.joinedLabel === false ? undefined : joinedDate(createdAt)
+}
+
 export function joinedText(d: Date): string {
   const month = d.toLocaleDateString(undefined, {month: 'short'})
   return `Joined ${month} ’${String(d.getFullYear()).slice(-2)}`
@@ -25,7 +30,7 @@ export function joinedText(d: Date): string {
 
 export function JoinedPill(props: {createdAt?: string; as?: 'li' | 'span'}) {
   return (
-    <Show when={joinedDate(props.createdAt)}>
+    <Show when={shownJoinedDate(props.createdAt)}>
       {(d) => {
         const style = () => settings.labelStyles[JOINED_STYLE]
         const full = () => d().toLocaleDateString(undefined, {year: 'numeric', month: 'long', day: 'numeric'})
