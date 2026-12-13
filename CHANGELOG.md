@@ -5,6 +5,16 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.41] - 2026-12-13
+
+### Added
+
+- Reveal (Moderation) has two ways to use it, in Settings › Moderation
+  and a thread's menu. Full works as before: threads show as though there
+  were no blocks. Buttons keeps blocked posts as placeholders, so you can
+  see where a block is, each with its own Reveal (Moderation) button to
+  show that one post, read-only. One or the other can be on at a time.
+
 ## [0.3.40] - 2026-12-13
 
 ### Added
