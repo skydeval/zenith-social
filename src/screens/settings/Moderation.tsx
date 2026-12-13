@@ -1,6 +1,6 @@
 import {Client as LexClient} from '@atproto/lex'
 import {canReveal} from '../../state/moderate'
-import {asterLabels, asterSwitch, modWords, revealModeSwitch, setAster, setRevealMode} from '../../state/reveal-mode'
+import {asterButtonsSwitch, asterLabels, asterSwitch, modWords, revealButtonsSwitch, setAsterButtons, revealModeSwitch, setAster, setRevealButtons, setRevealMode} from '../../state/reveal-mode'
 import {accountLabel} from '../../state/handles'
 import {removeLabeler, setAdultContentEnabled, setContentLabelPref, setVerificationPrefs} from '@bsky/sdk'
 import {A} from '@solidjs/router'
@@ -366,23 +366,37 @@ export function ModerationSettings() {
           <Group title="Reveal">
             <Toggle
               id="aster"
-              label={labels().setting}
-              description="Threads, profiles and quotes show in full, as though there were no blocks. Posts shown this way are read-only. It stays on until you turn it off."
+              label={`Full: ${labels().setting}`}
+              description="Threads, profiles and quotes show in full, as though there were no blocks. Posts shown this way are read-only. It stays on until you turn it off. Turning it on turns Buttons off."
               checked={asterSwitch()}
               onChange={(v) => setAster(v)}
+            />
+            <Toggle
+              id="aster-buttons"
+              label={`Buttons: ${labels().action}, one post at a time`}
+              description="Blocked posts stay as placeholders, so you can see where a block is, and each has its own button to show that post, read-only. It stays on until you turn it off. Turning it on turns Full off."
+              checked={asterButtonsSwitch()}
+              onChange={(v) => setAsterButtons(v)}
             />
           </Group>
         )}
       </Show>
-      {/* Reveal (Cairn-Mod): only for holders of the moderation service's reveal role. */}
+      {/* Reveal (Cairn-Mod): only for holders of the moderation service's reveal role. Two ways to use it, one at a time: Full or Buttons. */}
       <Show when={canReveal()}>
         <Group title={modWords().action}>
           <Toggle
             id="reveal-mode"
-            label="Ignore blocks while moderating"
-            description="Threads, blocked profiles and quotes show as though there were no blocks, read-only, so you can moderate without going around a block another way. Only you see this, and it stays on until you turn it off."
+            label="Full: ignore blocks while moderating"
+            description="Threads, blocked profiles and quotes show as though there were no blocks, read-only, so you can moderate without going around a block another way. Only you see this, and it stays on until you turn it off. Turning it on turns Buttons off."
             checked={revealModeSwitch()}
             onChange={(v) => setRevealMode(v)}
+          />
+          <Toggle
+            id="reveal-buttons"
+            label="Buttons: reveal blocked posts one at a time"
+            description="Blocked posts stay as placeholders, so you can see where a block is, and each has its own Reveal button to show that post, read-only. Only you see this, and it stays on until you turn it off. Turning it on turns Full off."
+            checked={revealButtonsSwitch()}
+            onChange={(v) => setRevealButtons(v)}
           />
         </Group>
       </Show>

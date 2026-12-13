@@ -30,6 +30,24 @@ export function setAsterPreference(did: string | undefined, on: boolean) {
   writeLocal(asterPreferenceKey(did), on ? '1' : undefined)
 }
 
+// HORIZON: its Buttons way (placeholders kept, one post at a time), under the
+// same prefix so a write is heard where the switch is. Off unless chosen.
+/** The device key of `did`'s Buttons value. */
+export function asterButtonsPreferenceKey(did: string): string {
+  return `horizon:aster:buttons:${did}`
+}
+
+/** Whether the switch's Buttons way is on for `did` on this device. */
+export function getAsterButtonsPreference(did: string | undefined): boolean {
+  return did ? readLocal(asterButtonsPreferenceKey(did)) === '1' : false
+}
+
+/** Turn the Buttons way on or off for `did` on this device. */
+export function setAsterButtonsPreference(did: string | undefined, on: boolean) {
+  if (!did) return
+  writeLocal(asterButtonsPreferenceKey(did), on ? '1' : undefined)
+}
+
 function noKey() {
   return () => {}
 }

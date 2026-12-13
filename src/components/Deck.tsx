@@ -72,7 +72,7 @@ import {umbraeReadable} from '../horizon/umbrae'
 import {MenuIcon, BackIcon, BookmarkIcon, GearIcon, PinIcon, RefreshIcon, SlidersIcon, HashIcon, HomeIcon, ListIcon, PeopleIcon, PersonIcon, ShieldIcon} from './Icons'
 import {inboxUnreadTotal} from '../state/mod-inbox'
 import {canReveal} from '../state/moderate'
-import {asterLabels, asterSwitch, modWords, revealModeSwitch, setAster, setRevealMode} from '../state/reveal-mode'
+import {asterButtonsSwitch, asterLabels, asterSwitch, modWords, revealButtonsSwitch, setAsterButtons, revealModeSwitch, setAster, setRevealButtons, setRevealMode} from '../state/reveal-mode'
 import {DEPTH, pinchPath} from '../lib/gutter-mark'
 
 const KryphocronThread = lazy(() => import('../screens/KryphocronThread').then((m) => ({default: m.KryphocronThread})))
@@ -1081,7 +1081,14 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
       : []
     /* Aster, named by its settings: only for members of the moderation team set on Cairn-Mod. */
     const aster = asterLabels()
-    const asterItems: MenuItem[] = aster ? [...(lens.served ? [] : (['divider'] as MenuItem[])), {label: aster.setting, checked: asterSwitch(), onSelect: () => setAster(!asterSwitch())}] : []
+    /* Its two ways, one at a time: Full (no placeholders) or Buttons (placeholders, each with its own button). */
+    const asterItems: MenuItem[] = aster
+      ? [
+          ...(lens.served ? [] : (['divider'] as MenuItem[])),
+          {label: `${aster.setting}: Full`, checked: asterSwitch(), onSelect: () => setAster(!asterSwitch())},
+          {label: `${aster.setting}: Buttons`, checked: asterButtonsSwitch(), onSelect: () => setAsterButtons(!asterButtonsSwitch())},
+        ]
+      : []
     return [
       {label: 'Linear', radio: true, checked: p.view === 'linear', onSelect: () => void setThreadPrefs({lab_treeViewEnabled: false}).catch(() => {})},
       {label: 'Threaded', radio: true, checked: p.view === 'tree', onSelect: () => void setThreadPrefs({lab_treeViewEnabled: true}).catch(() => {})},
@@ -1091,8 +1098,17 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
       {label: 'Newest replies first', radio: true, checked: p.sort === 'newest', onSelect: () => void setThreadPrefs({sort: 'newest'}).catch(() => {})},
       ...lensItems,
       ...asterItems,
-      /* Reveal (Cairn-Mod): ignore blocks everywhere, for holders of the moderation service's reveal role. */
-      ...(canReveal() ? (['divider', {label: modWords().action, checked: revealModeSwitch(), onSelect: () => setRevealMode(!revealModeSwitch())}] as MenuItem[]) : []),
+      /*
+       * Reveal (Cairn-Mod), for holders of the moderation service's reveal role: Full ignores blocks
+       * everywhere; Buttons keeps the placeholders, each with its own Reveal. One at a time.
+       */
+      ...(canReveal()
+        ? ([
+            'divider',
+            {label: `${modWords().action}: Full`, checked: revealModeSwitch(), onSelect: () => setRevealMode(!revealModeSwitch())},
+            {label: `${modWords().action}: Buttons`, checked: revealButtonsSwitch(), onSelect: () => setRevealButtons(!revealButtonsSwitch())},
+          ] as MenuItem[])
+        : []),
     ]
   }
 

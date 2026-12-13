@@ -1055,6 +1055,8 @@ declare module '#/horizon/thread-lens/adapt' {
 declare module '#/horizon/thread-lens/aster-preference' {
   export function getAsterPreference(did: string | undefined): boolean
   export function setAsterPreference(did: string | undefined, on: boolean): void
+  export function getAsterButtonsPreference(did: string | undefined): boolean
+  export function setAsterButtonsPreference(did: string | undefined, on: boolean): void
 }
 
 declare module '#/horizon/thread-lens/preference' {

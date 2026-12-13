@@ -19,7 +19,7 @@ import type {PostView} from '../types'
 import {PostCard} from './PostCard'
 import {revealOnePost} from './RevealPanel'
 import {canReveal} from '../state/moderate'
-import {modWords, REVEAL_BUTTONS} from '../state/reveal-mode'
+import {placeholderButtons} from '../state/reveal-mode'
 
 /*
  * Thread Lens rows: a placeholder in a hidden
@@ -90,7 +90,9 @@ export function LensGap(props: {gap: GapInfo; queueId?: string; anchor?: boolean
    * role: this one post in the placeholder's place, read-only, with its
    * undo; the lens keeps the thread.
    */
-  const offersMod = () => REVEAL_BUTTONS && canReveal() && offersAster(props.gap.uri, props.gap.gap)
+  const offersMod = () => !!placeholderButtons() && offersAster(props.gap.uri, props.gap.gap)
+  /* Whose words: the Reveal whose Buttons are on (kept from the last one, so an undo still has its name). */
+  const words = () => placeholderButtons()?.words ?? {action: 'Reveal', undo: 'Hide', marker: 'Revealed'}
   const [mod, setMod] = createSignal<{status: 'idle' | 'loading' | 'error'} | {status: 'done'; view?: PostView}>({status: 'idle'})
   let modBtn: HTMLButtonElement | undefined
   let modUndo: HTMLButtonElement | undefined
@@ -138,7 +140,7 @@ export function LensGap(props: {gap: GapInfo; queueId?: string; anchor?: boolean
             </Show>
             <Show when={offersMod()}>
               <button type="button" class="btn reveal-mod-btn" ref={modBtn} aria-disabled={mod().status === 'loading'} aria-busy={mod().status === 'loading'} onClick={runMod}>
-                {modWords().action}
+                {words().action}
               </button>
             </Show>
           </span>
@@ -148,8 +150,8 @@ export function LensGap(props: {gap: GapInfo; queueId?: string; anchor?: boolean
       {(view) => (
         <div class="lens-shown">
           {/* The placeholder's bar, now saying what this is, with the undo where the action was. */}
-          <div class="post post-hidden lens-gap lens-marker" role="group" aria-label={modWords().marker}>
-            <span>{modWords().marker}. Read-only.</span>
+          <div class="post post-hidden lens-gap lens-marker" role="group" aria-label={words().marker}>
+            <span>{words().marker}. Read-only.</span>
             <span class="lens-gap-actions">
               <button
                 type="button"
@@ -160,11 +162,11 @@ export function LensGap(props: {gap: GapInfo; queueId?: string; anchor?: boolean
                   focusAfter(() => modBtn)
                 }}
               >
-                {modWords().undo}
+                {words().undo}
               </button>
             </span>
           </div>
-          <PostCard post={view()} variant={props.anchor ? 'focus' : 'reply'} lookOnly="Shown for moderation (Reveal). You can’t interact with it here." />
+          <PostCard post={view()} variant={props.anchor ? 'focus' : 'reply'} lookOnly={placeholderButtons()?.moderation === false ? "You can’t interact with this post." : "Shown for moderation (Reveal). You can’t interact with it here."} />
         </div>
       )}
     </Show>

@@ -2,7 +2,7 @@ import {createSignal, For, Show} from 'solid-js'
 
 import {revealAuthorFeed, revealProfile, revealThread, RevealReadError, type RevealNode} from '../horizon/reveal-reads'
 import {canReveal} from '../state/moderate'
-import {modWords, REVEAL_BUTTONS} from '../state/reveal-mode'
+import {placeholderButtons} from '../state/reveal-mode'
 import {useApp} from '../state/api-context'
 import type {PostView} from '../types'
 import {PostCard} from './PostCard'
@@ -73,6 +73,7 @@ export async function revealOnePost(pdsClient: Parameters<typeof revealThread>[0
 /** A blocked post outside Thread Lens: Reveal (moderation) shows that one post in place, read-only, with Hide. */
 export function RevealThread(props: {uri: string}) {
   const {bridge} = useApp()
+  const words = () => placeholderButtons()?.words ?? {action: 'Reveal', undo: 'Hide', marker: 'Revealed'}
   const [busy, setBusy] = createSignal(false)
   const [error, setError] = createSignal<string>()
   const [view, setView] = createSignal<PostView | null>()
@@ -88,24 +89,24 @@ export function RevealThread(props: {uri: string}) {
     }
   }
   return (
-    <Show when={REVEAL_BUTTONS && canReveal() && /\/app\.bsky\.feed\.post\//.test(props.uri)}>
+    <Show when={!!placeholderButtons() && /\/app\.bsky\.feed\.post\//.test(props.uri)}>
       <Show
         when={view() !== undefined}
         fallback={
           <button type="button" class="btn reveal-mod-btn" disabled={busy()} aria-disabled={busy()} onClick={() => void load()}>
-            {busy() ? 'Revealing…' : modWords().action}
+            {busy() ? 'Revealing…' : words().action}
           </button>
         }
       >
         <div class="reveal">
           <p class="reveal-note">
-            {modWords().marker}. Read-only.{' '}
+            {words().marker}. Read-only.{' '}
             <button type="button" class="linklike" onClick={() => setView(undefined)}>
-              {modWords().undo}
+              {words().undo}
             </button>
           </p>
           <Show when={view()} fallback={<p class="muted">Still unavailable.</p>}>
-            {(v) => <PostCard post={v()} lookOnly={LOOK_ONLY} />}
+            {(v) => <PostCard post={v()} lookOnly={placeholderButtons()?.moderation === false ? 'You can’t interact with this post.' : LOOK_ONLY} />}
           </Show>
         </div>
       </Show>

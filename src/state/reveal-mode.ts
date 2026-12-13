@@ -4,7 +4,7 @@ import {isPrivatePostUri} from '#/horizon/private/uri'
 import {spaceSettings} from './space-settings'
 import {subscribeLocalPrefix} from '#/horizon/session/local-store'
 import {setLensThreadSource} from '#/horizon/thread-lens/api'
-import {getAsterPreference, setAsterPreference} from '#/horizon/thread-lens/aster-preference'
+import {getAsterButtonsPreference, getAsterPreference, setAsterButtonsPreference, setAsterPreference} from '#/horizon/thread-lens/aster-preference'
 import {setLensIgnoreBlocks, warmPublicViews} from '#/horizon/thread-lens/public-views'
 import {revealThread} from '../horizon/reveal-reads'
 import {canReveal} from './moderate'
@@ -19,11 +19,21 @@ import {canReveal} from './moderate'
  */
 type Clients = {did: string; pdsClient: Parameters<typeof revealThread>[0]; appviewClient?: unknown}
 const key = (did: string) => `zenith:reveal-mode:${did}`
-const read = (did: string | undefined) => {
+/* Reveal Buttons, the other way to use it: kept apart, so Full's own switch reads as before. */
+const buttonsKey = (did: string) => `zenith:reveal-buttons:${did}`
+const read = (did: string | undefined, k = key) => {
   try {
-    return !!did && localStorage.getItem(key(did)) === '1'
+    return !!did && localStorage.getItem(k(did)) === '1'
   } catch {
     return false
+  }
+}
+const write = (did: string, k: (did: string) => string, on: boolean) => {
+  try {
+    if (on) localStorage.setItem(k(did), '1')
+    else localStorage.removeItem(k(did))
+  } catch {
+    /* Kept for this visit only. */
   }
 }
 
@@ -32,11 +42,12 @@ type Labels = {action: string; undo: string; marker: string; setting: string}
 const state = createRoot(() => {
   const [did, setDid] = createSignal<string>()
   const [on, setOn] = createSignal(false)
+  const [buttons, setButtons] = createSignal(false)
   /* The aster switch lives in the core device store: re-read when it changes. */
   const [tick, setTick] = createSignal(0)
   const bump = () => setTick((n) => n + 1)
   subscribeLocalPrefix('horizon:aster:', bump)
-  return {did, setDid, on, setOn, tick}
+  return {did, setDid, on, setOn, buttons, setButtons, tick}
 })
 
 /** Whether blocks are being ignored now (the switch is on and the account holds the role). */
@@ -50,7 +61,15 @@ export const revealMode = () => state.on() && canReveal()
 export const asterOn = () => {
   state.tick()
   const did = state.did()
+  /* Both on (an older copy, or set by hand): Full wins. */
   return !!asterLabels() && getAsterPreference(did)
+}
+
+/** Its Buttons way: placeholders stay, each blocked post with its own button, one at a time. Never with its Full. */
+export const asterButtons = () => {
+  state.tick()
+  const did = state.did()
+  return !!asterLabels() && getAsterButtonsPreference(did) && !getAsterPreference(did)
 }
 
 /** Aster's words for this account, from its settings (undefined: not on the moderation team set on Cairn-Mod). */
@@ -64,16 +83,42 @@ export const asterSwitch = () => {
   state.tick()
   return getAsterPreference(state.did())
 }
+/** Its Full on or off; on turns its Buttons off. */
 export function setAster(next: boolean) {
   setAsterPreference(state.did(), next)
+  if (next) setAsterButtonsPreference(state.did(), false)
+}
+/** Its Buttons switch, for its control. */
+export const asterButtonsSwitch = () => {
+  state.tick()
+  return getAsterButtonsPreference(state.did()) && !getAsterPreference(state.did())
+}
+/** Its Buttons on or off; on turns its Full off. */
+export function setAsterButtons(next: boolean) {
+  setAsterButtonsPreference(state.did(), next)
+  if (next) setAsterPreference(state.did(), false)
 }
 
 /**
- * The one-at-a-time Reveal buttons on a thread's placeholders and a
- * blocked thread. Off: the switches stand in for them; true brings them
- * back. (A blocked profile always offers its own.)
+ * Reveal Buttons: blocks stay in place as placeholders, each blocked post
+ * with its own Reveal button, for one post at a time (a blocked thread
+ * too). The other way to use Reveal than Full (revealMode), never both at
+ * once. A blocked profile always offers its own.
  */
-export const REVEAL_BUTTONS = false
+export const revealButtons = () => state.buttons() && canReveal()
+/** Reveal Buttons' switch itself, for its control (shown only to holders). */
+export const revealButtonsSwitch = state.buttons
+
+/**
+ * A placeholder's own button, from either Reveal's Buttons way (the
+ * moderation one first): its words, and whether it says the post was shown
+ * for moderation. Undefined: no buttons.
+ */
+export const placeholderButtons = (): {words: {action: string; undo: string; marker: string}; moderation: boolean} | undefined => {
+  if (revealButtons()) return {words: modWords(), moderation: true}
+  const a = asterButtons() ? asterLabels() : undefined
+  return a ? {words: a, moderation: false} : undefined
+}
 
 /** Reveal (Cairn-Mod)'s words, from its settings (today's wording until they're read). */
 export const modWords = () => spaceSettings('moderation')?.words ?? {action: 'Reveal (Moderation)', undo: 'Obscure', marker: 'Revealed (Moderation)'}
@@ -101,16 +146,22 @@ function didOf(actor: string): Promise<string> {
   return p
 }
 
+/** Reveal Full on or off; on turns Reveal Buttons off. */
 export function setRevealMode(next: boolean) {
   const did = state.did()
   if (!did) return
-  try {
-    if (next) localStorage.setItem(key(did), '1')
-    else localStorage.removeItem(key(did))
-  } catch {
-    /* Kept for this visit only. */
-  }
+  write(did, key, next)
   state.setOn(next)
+  if (next && state.buttons()) setRevealButtons(false)
+}
+
+/** Reveal Buttons on or off; on turns Reveal Full off. */
+export function setRevealButtons(next: boolean) {
+  const did = state.did()
+  if (!did) return
+  write(did, buttonsKey, next)
+  state.setButtons(next)
+  if (next && state.on()) setRevealMode(false)
 }
 
 type Shape = {depth?: number; parentHeight?: number}
@@ -205,6 +256,8 @@ export function startRevealMode(read_: () => Clients | undefined): () => void {
       const c = clients?.()
       state.setDid(c?.did)
       state.setOn(read(c?.did))
+      /* Both on (set by hand, or an older copy): Full wins. */
+      state.setButtons(read(c?.did, buttonsKey) && !read(c?.did))
     })
     /* What's open follows the switch in place: threads, profiles and quotes each watch ignoringBlocks. */
     /* The lens's own public-view pass would put the reader's blocks back: told to leave them out. */
