@@ -41,9 +41,17 @@ export function toggleFavoriteEmoji(text: string): boolean {
   return on
 }
 
+/* emoji-picker-element's own emoji fonts, in its order (quotes as entities: this goes inside an SVG attribute). */
+const PICKER_FONTS = ['Twemoji Mozilla', 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji', 'EmojiOne Color', 'Android Emoji'].map((f) => `&quot;${f}&quot;`).join(',') + ',sans-serif'
+
 /* The picker draws custom entries as pictures: this draws the emoji text itself, with the device's own emoji font. */
 export function emojiPicture(text: string): string {
-  /* One emoji wide however many code points it takes (a skin tone, a ZWJ sequence), so it's drawn as big as the picker's own. */
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28"><text x="50%" y="23" font-size="24" text-anchor="middle">${text}</text></svg>`
+  /*
+   * One emoji wide however many code points it takes (a skin tone, a ZWJ
+   * sequence), filling its square as the picker's own do, and in the
+   * picker's own emoji fonts (emoji-picker-element's list), so a favourite
+   * looks the same as it does in its category.
+   */
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><text x="16" y="16" font-size="30" text-anchor="middle" dominant-baseline="central" font-family="${PICKER_FONTS}">${text}</text></svg>`
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }
