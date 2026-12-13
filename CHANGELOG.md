@@ -5,13 +5,19 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.3.34] - 2026-12-13
+## [0.3.35] - 2026-12-12
+
+### Changed
+
+- The "Show when accounts joined" setting's description is shorter.
+
+## [0.3.34] - 2026-12-12
 
 ### Added
 
 - Settings › Zenith › Posts: "Show when accounts joined" turns the
-  built-in "Joined" label on profiles and posts off, for anyone who uses a
-  labeler for it instead. It's on unless you turn it off.
+  built-in "Joined" label on profiles and posts on or off. It's on unless
+  you turn it off.
 
 ## [0.3.33] - 2026-12-12
 
