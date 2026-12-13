@@ -1812,6 +1812,7 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .cmp-foot-spacer { visibility: hidden; }
 /* Where the post sits in the thread (2/5), in the middle of the row, lettered like its Delete. */
 .cmp-thread-n { flex: 1; text-align: center; color: var(--accent); font-size: calc(0.875rem * var(--fs)); font-weight: 600; font-variant-numeric: tabular-nums; }
+.cmp-open-new { flex: 1 1 5rem; min-width: 5rem; line-height: 1.2; display: flex; align-items: center; gap: 0.4rem; margin-right: auto; font-size: 0.85rem; color: var(--muted, inherit); }
 
 /* The text box: the real one, with its text drawn again behind it in colour. */
 .cf { display: grid; position: relative; }

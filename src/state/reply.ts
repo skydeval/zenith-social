@@ -299,7 +299,7 @@ export function localReplyUris(): Set<string> {
 let seq = 0
 
 /** Close the compose `id`, show a reply at once, and send. */
-export async function submitCompose(deps: SendDeps, target: Target, text: string, id: string) {
+export async function submitCompose(deps: SendDeps, target: Target, text: string, id: string, opts: {stay?: boolean} = {}) {
   const key = `local-${++seq}`
   const parent = target.replyTo
   if (parent) {
@@ -339,9 +339,12 @@ export async function submitCompose(deps: SendDeps, target: Target, text: string
      * so); on a phone, the posted toast says it, with View.
      */
     /* Settings › Zenith › Columns, replies off: the compose column closes and the reply shows in the thread it answers. */
-    const replyStays = !!parent && !settings.columns.replies
+    /* The composer's "Open a new column?" left unticked: it goes away and everything stays where it is. */
+    const replyStays = !!parent && (!!opts.stay || !settings.columns.replies)
     if (uris[0] && !phone() && replyStays) {
       if (hold) dropPlace(hold)
+    } else if (uris[0] && !phone() && opts.stay) {
+      showPosted('Your post was sent', uris[0])
     } else if (uris[0] && !phone()) {
       if (hold) swapRoute(hold, postPath(uris[0]))
       else if (parent) openRouteWhere(postPath(uris[0]), col, colAt)

@@ -2,7 +2,8 @@ import {nanoid} from 'nanoid'
 import {isOwnPrivate} from '#/horizon/umbrae/private-writes'
 import {isPrivateSpaceUri, ownerOf} from '../horizon/private-reading'
 import {accountLabel} from '../state/handles'
-import {createEffect, createMemo, createResource, createSignal, createUniqueId, For, Index, on, onCleanup, onMount, Show, untrack} from 'solid-js'
+import {phone} from '../lib/phone'
+import {createEffect, createMemo, createResource, createRoot, createSignal, createUniqueId, For, Index, on, onCleanup, onMount, Show, untrack} from 'solid-js'
 import type {JSX} from 'solid-js'
 
 import {EMPTY_COMPOSE_SPOILERS, replaceComposeSpoilers, setContentWarning, setImageSpoiler} from '#/horizon/media-spoilers/compose-store'
@@ -226,6 +227,26 @@ function speakCount(left: () => number) {
     was = n
     if (said) announceDeck(said)
   })
+}
+
+/*
+ * "Open a new column?" on each composer, unticked to start. Unticked, the
+ * composer goes away once it's sent and nothing else moves; ticked, the
+ * post opens in a column. The last choice is remembered on this device.
+ */
+const OPEN_NEW_KEY = 'zenith.compose.openNewColumn'
+const [openNewColumn, setOpenNewColumnSignal] = createRoot(() => {
+  let first = false
+  try {
+    first = localStorage.getItem(OPEN_NEW_KEY) === 'true'
+  } catch {}
+  return createSignal(first)
+})
+const setOpenNewColumn = (v: boolean) => {
+  setOpenNewColumnSignal(v)
+  try {
+    localStorage.setItem(OPEN_NEW_KEY, String(v))
+  } catch {}
 }
 
 export function ComposeEditor(props: {entry: ComposeEntry}) {
@@ -1148,6 +1169,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
       t,
       text(),
       uid,
+      {stay: !openNewColumn()},
     )
       .then((ok) => {
         if (ok && postedDraft) void deleteDraft(bridge, postedDraft).catch(() => {})
@@ -2149,6 +2171,13 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                 />
                 </div>
               </div>
+              {/* On the Post row, at its start. A phone never opens columns, so it isn't offered there. */}
+              <Show when={!phone()}>
+                <label class="cmp-open-new">
+                  <input type="checkbox" checked={openNewColumn()} onChange={(e) => setOpenNewColumn(e.currentTarget.checked)} />
+                  Open a new column?
+                </label>
+              </Show>
               <div class="cmp-send">
                 <label class="sr" for={`${uid}-compose-lang`}>
                   Post language
