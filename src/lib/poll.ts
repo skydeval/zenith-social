@@ -7,6 +7,9 @@
  * draft, building records, the vote's key, and reading prism's answer.
  */
 
+/** Polls in this build: off on the live site until voting works without spaces too (the composer's button and the poll cards). */
+export const POLLS_ON = false
+
 export const POLL_COLLECTION = 'app.nearhorizon.poll'
 export const VOTE_COLLECTION = 'app.nearhorizon.poll.vote'
 export const GET_POLLS = 'app.nearhorizon.poll.getPolls'

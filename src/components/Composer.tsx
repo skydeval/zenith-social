@@ -65,7 +65,7 @@ import {focusAfter, neighbourOf} from '../lib/focus'
 import {EmojiButton} from './EmojiPicker'
 import {AlertIcon, ChevronDownIcon, CloseIcon, EyeOffIcon, GlobeIcon, GripIcon, ImageIcon, LockIcon, PeopleIcon, PlusIcon, PollIcon} from './Icons'
 import {provideContextMenu} from '../state/context-menu'
-import {DURATIONS, MAX_OPTIONS, MIN_OPTIONS, type PollDraft, pollDraftProblem, RESULT_VISIBILITY, type ResultVisibility} from '../lib/poll'
+import {DURATIONS, MAX_OPTIONS, MIN_OPTIONS, type PollDraft, pollDraftProblem, POLLS_ON, RESULT_VISIBILITY, type ResultVisibility} from '../lib/poll'
 import {openContextMenu} from './ContextMenuHost'
 import {announceDeck, deckSlots, insertComposeColumn, openRoute, startDrag} from '../state/deck'
 import {Menu, type MenuItem} from './Menu'
@@ -359,7 +359,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   const asCarousel = () => images().length >= 2 && (carousel() || images().length > GRID_MAX_IMAGES)
   /* A poll on the first post: public, quoting, kryphocron or Umbrae (those keep it inside the post, so none of it is public). */
   const [poll, setPoll] = createSignal<PollDraft>()
-  const pollAllowed = () => true
+  const pollAllowed = () => POLLS_ON
   /* Which picture's alt text is open for writing (alt text is at most 2000 characters, as Bluesky's). */
   const [altFor, setAltFor] = createSignal<string>()
   const suggestedAlt = (g: Gif) => (g.content_description || g.title || '').trim()

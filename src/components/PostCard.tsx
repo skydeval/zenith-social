@@ -17,6 +17,7 @@ import {useApp} from '../state/api-context'
 import {ViewCount} from './ViewCount'
 import {isOn, showMessage, shownCount, toggle} from '../state/interactions'
 import {pollOf} from '../horizon/polls'
+import {POLLS_ON} from '../lib/poll'
 import {PollCard} from './PollCard'
 import {setSettings, settings} from '../state/settings'
 import {freshPost, notePost} from '../state/post-fresh'
@@ -508,7 +509,7 @@ export function PostCard(rawProps: {
               {(e) => <Embed embed={e()} record={props.post.record} author={props.post.author.handle} blurMedia={mod().blurMedia} mediaReasons={mod().reasons} mediaBy={mod().coveredBy} mediaNoOverride={mod().noOverride} />}
             </Show>
             {/* Its poll: a public poll record it points at, or the poll inside a kryphocron or Umbrae post. */}
-            <Show when={pollOf(props.post)}>{(pl) => <PollCard uri={pl().uri} cid={pl().cid} inline={pl().inline} postUri={pl().postUri} />}</Show>
+            <Show when={POLLS_ON ? pollOf(props.post) : undefined}>{(pl) => <PollCard uri={pl().uri} cid={pl().cid} inline={pl().inline} postUri={pl().postUri} />}</Show>
             <Show when={variant() === 'focus'}>
               <p class="post-fulltime">
                 <time datetime={props.post.record.createdAt}>{fullDate(props.post.record.createdAt)}</time>
