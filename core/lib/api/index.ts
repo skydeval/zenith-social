@@ -32,6 +32,8 @@ import {
 } from '#/view/com/composer/state/composer'
 // HORIZON: posting as import
 import {withFronters} from '#/horizon/identity/fronters'
+// HORIZON: a poll on the first post
+import {withComposePoll} from '#/horizon/poll-field'
 // HORIZON: media spoiler flags and content warnings are read from the composer's snapshot
 import {getComposeSpoilers} from '#/horizon/media-spoilers/compose-store'
 // HORIZON: media spoiler flags, the content warning's text and its self-label
@@ -200,7 +202,8 @@ export async function post(queryClient: QueryClient, opts: PostOpts) {
     const embed = withMediaSpoilers(await embedPromise, draft, composeSpoilers)
     const reply = await replyPromise
     // HORIZON: posting as PA-3: the post's fronters, in the record the CID covers
-    const record: app.bsky.feed.post.Main = withFronters(
+    // HORIZON: a poll on the first post (core/horizon/poll-field.ts)
+    const record: app.bsky.feed.post.Main = withComposePoll(withFronters(
       {
         // IMPORTANT: $type has to exist, CID is calculated with the `$type` field
         // present and will produce the wrong CID if you omit it.
@@ -214,7 +217,7 @@ export async function post(queryClient: QueryClient, opts: PostOpts) {
         labels,
       },
       fronters,
-    )
+    ), i)
     writes.push({
       $type: 'com.atproto.repo.applyWrites#create',
       collection: 'app.bsky.feed.post',
@@ -362,11 +365,14 @@ export async function resolveEmbed(
         draft.embed,
         onStateChange,
       ),
-      resolveRecord(
-        {appviewClient, chatClient},
-        queryClient,
-        draft.embed.quote.uri,
-      ),
+      // HORIZON: a record the app already made (a poll) is attached as it is, not resolved from a link
+      (draft.embed.quote as {record?: com.atproto.repo.strongRef.Main}).record
+        ? Promise.resolve((draft.embed.quote as {record: com.atproto.repo.strongRef.Main}).record)
+        : resolveRecord(
+            {appviewClient, chatClient},
+            queryClient,
+            draft.embed.quote.uri,
+          ),
     ])
     if (resolvedMedia) {
       return {

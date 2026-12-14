@@ -27,6 +27,7 @@ import {RQKEY as profileQueryKey} from '#/state/queries/profile'
 import {RQKEY_LINK} from '#/state/queries/resolve-link'
 import {type PostDraft} from '#/view/com/composer/state/composer'
 import {withFronters} from '#/horizon/identity/fronters'
+import {withComposePoll} from '#/horizon/poll-field'
 import {kryphocron} from '#/horizon/lexicons'
 import {
   type PostPrivate,
@@ -653,7 +654,8 @@ export function buildComposedPosts({
     const labels = toPrivateSelfLabels(
       contentWarningLabelValues(draft, composeSpoilers),
     )
-    return withFronters(
+    // HORIZON: a poll on the first post, inline (core/horizon/poll-field.ts)
+    return withComposePoll(withFronters(
       {
         $type: PP_COLLECTION,
         text: rt.text,
@@ -665,7 +667,7 @@ export function buildComposedPosts({
         ...(labels ? {labels} : {}),
       },
       fronters,
-    )
+    ), index)
   })
 }
 

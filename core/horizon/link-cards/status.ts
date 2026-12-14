@@ -112,6 +112,8 @@ export type PostCard = {
   mediaNote?: string
   counts: {replies: number; reposts: number; likes: number}
   language?: string
+  /** Who has suspended the account, when the post comes from prism's copy (`accountNote`). */
+  accountNote?: string
 }
 
 /** The card for a post that can't be shown. */
@@ -484,6 +486,7 @@ function paragraphs(text: string): string {
 /** The status's content HTML: reply line, text, quote, note, counts. */
 export function statusContent(card: PostCard): string {
   const parts: string[] = []
+  if (card.accountNote) parts.push(`<p><i>${escapeHtml(card.accountNote)}</i></p>`)
   if (card.replyTo) {
     parts.push(
       `<p>↳ replying to ${escapeHtml(

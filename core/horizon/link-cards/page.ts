@@ -77,6 +77,7 @@ function pageHtml(head: string[], url: string): string {
 /** The description line of a post card's tags. */
 function postDescription(card: PostCard): string {
   const lines: string[] = []
+  if (card.accountNote) lines.push(card.accountNote)
   if (card.replyTo) {
     lines.push(
       `↳ replying to ${card.replyTo.includes('.') ? `@${card.replyTo}` : card.replyTo}`,

@@ -59,15 +59,62 @@ async function getJson(
   }
 }
 
-/** From Bluesky's AppView, else prism's when Bluesky's has no `key` in its answer. */
+/** From Bluesky's AppView, else prism's when Bluesky's has no `key` in its answer (`fromPrism`). */
 async function getView(
   fetchImpl: Fetch,
   path: string,
   key: (body: Record<string, unknown>) => unknown,
-): Promise<Record<string, unknown> | undefined> {
+): Promise<{body: Record<string, unknown> | undefined; fromPrism: boolean}> {
   const bsky = await getJson(fetchImpl, `${PUBLIC_APPVIEW}/xrpc/${path}`)
-  if (bsky && key(bsky)) return bsky
-  return (await getJson(fetchImpl, `${PRISM_APPVIEW}/xrpc/${path}`)) ?? bsky
+  if (bsky && key(bsky)) return {body: bsky, fromPrism: false}
+  const prism = await getJson(fetchImpl, `${PRISM_APPVIEW}/xrpc/${path}`)
+  return prism && key(prism) ? {body: prism, fromPrism: true} : {body: bsky, fromPrism: false}
+}
+
+/** An XRPC call's error name (`AccountTakedown`), or undefined when it answered. */
+async function xrpcError(fetchImpl: Fetch, url: string): Promise<string | undefined> {
+  try {
+    const res = await fetchImpl(url, {headers: {accept: 'application/json'}, signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS)})
+    if (res.ok) return undefined
+    const body = (await res.json()) as {error?: unknown}
+    return typeof body?.error === 'string' ? body.error : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** A host's name for the note: Bluesky for its own hosts, else the host's address. */
+export function hostName(pds: string): string {
+  let host = pds
+  try {
+    host = new URL(pds).hostname
+  } catch {}
+  return /(^|\.)(bsky\.network|bsky\.social)$/.test(host) ? 'Bluesky' : host
+}
+
+/**
+ * For a card drawn from prism's copy: who has suspended the account, if
+ * anyone. Bluesky's AppView taking it down, else its host's own status
+ * (`takendown`, or `suspended` for a time).
+ */
+export async function suspensionNote(
+  did: string,
+  pds: string | undefined,
+  fetchImpl: Fetch,
+): Promise<string | undefined> {
+  const COPY = 'Shown from Zenith Social’s own copy.'
+  const [appview, repo] = await Promise.all([
+    xrpcError(fetchImpl, `${PUBLIC_APPVIEW}/xrpc/app.bsky.actor.getProfile?actor=${encodeURIComponent(did)}`),
+    pds ? getJson(fetchImpl, `${pds}/xrpc/com.atproto.sync.getRepoStatus?did=${encodeURIComponent(did)}`) : undefined,
+  ])
+  const status = repo && repo.active === false ? repo.status : undefined
+  if (pds && (status === 'takendown' || status === 'suspended')) {
+    const by = hostName(pds)
+    const who = by === 'Bluesky' ? 'Bluesky' : `its host, ${by}`
+    return `🚫 This account has been ${status === 'suspended' ? 'temporarily ' : ''}suspended by ${who}. ${COPY}`
+  }
+  if (appview === 'AccountTakedown') return `🚫 This account has been suspended by Bluesky. ${COPY}`
+  return undefined
 }
 
 const HANDLE_RE =
@@ -224,7 +271,7 @@ export async function loadProfileCard({
 }): Promise<ProfileCard | MissingProfileCard> {
   const did = await resolveName(name, fetchImpl)
   if (!did) return {kind: 'missing-profile', url}
-  const [profile, pds] = await Promise.all([
+  const [view, pds] = await Promise.all([
     getView(
       fetchImpl,
       `app.bsky.actor.getProfile?actor=${encodeURIComponent(did)}`,
@@ -232,8 +279,13 @@ export async function loadProfileCard({
     ),
     resolvePds(did, fetchImpl),
   ])
-  const pronouns = pds ? await fetchPronouns(pds, did, fetchImpl) : undefined
-  return buildProfileCard({profile, url, pronouns})
+  const [pronouns, accountNote] = await Promise.all([
+    pds ? fetchPronouns(pds, did, fetchImpl) : undefined,
+    view.fromPrism ? suspensionNote(did, pds, fetchImpl) : undefined,
+  ])
+  const card = buildProfileCard({profile: view.body, url, pronouns})
+  if (accountNote && card.kind === 'profile') card.accountNote = accountNote
+  return card
 }
 
 /** Per kind: the record's collection, the AppView call, and the builder. */
@@ -323,7 +375,7 @@ export async function loadPostCard({
   const did = await resolveName(name, fetchImpl)
   if (!did) return {kind: 'missing', url}
   const uri = `at://${did}/app.bsky.feed.post/${rkey}`
-  const [threadBody, pds] = await Promise.all([
+  const [thread, pds] = await Promise.all([
     getView(
       fetchImpl,
       `app.bsky.feed.getPostThread?uri=${encodeURIComponent(uri)}&depth=0&parentHeight=1`,
@@ -331,9 +383,12 @@ export async function loadPostCard({
     ),
     resolvePds(did, fetchImpl),
   ])
-  const pronouns = pds ? await fetchPronouns(pds, did, fetchImpl) : undefined
-  return buildPostCard({
-    thread: threadBody?.thread,
+  const [pronouns, accountNote] = await Promise.all([
+    pds ? fetchPronouns(pds, did, fetchImpl) : undefined,
+    thread.fromPrism ? suspensionNote(did, pds, fetchImpl) : undefined,
+  ])
+  const card = buildPostCard({
+    thread: thread.body?.thread,
     url,
     pronouns,
     videoUrl: cid =>
@@ -341,4 +396,6 @@ export async function loadPostCard({
         ? `${pds}/xrpc/com.atproto.sync.getBlob?did=${encodeURIComponent(did)}&cid=${encodeURIComponent(cid)}`
         : undefined,
   })
+  if (accountNote && card.kind === 'post') card.accountNote = accountNote
+  return card
 }

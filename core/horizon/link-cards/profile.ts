@@ -48,6 +48,8 @@ export type ProfileCard = {
   createdAt: string
   /** Why the avatar and banner were left out, to say so on the card. */
   mediaNote?: string
+  /** Who has suspended the account, when the profile comes from prism's copy (`accountNote`). */
+  accountNote?: string
 }
 
 /** A profile that can't be shown. */
@@ -261,7 +263,7 @@ export function profileCardPage(
     const {author} = card
     const title = `${authorLine(author)} (@${author.handle})`
     const description = cut(
-      [card.bio, countsLine(card.counts)].filter(Boolean).join('\n'),
+      [card.accountNote, card.bio, countsLine(card.counts)].filter(Boolean).join('\n'),
       DESCRIPTION_MAX,
     )
     head.push(

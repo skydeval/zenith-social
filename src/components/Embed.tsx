@@ -17,6 +17,7 @@ import type {EmbeddedRecord, EmbedView} from '../types'
 import {Avatar} from './Avatar'
 import {FronterNames, fronterAvatar, fronterLabel, usePostFronters} from './PostIdentity'
 import {ExternalEmbed} from './ExternalEmbed'
+import {pollUriOf} from '../horizon/polls'
 import {Images} from './Images'
 import {RichText} from './RichText'
 import {hasSpoilers, postFacets, SpoilerText} from './SpoilerText'
@@ -146,7 +147,12 @@ export function Embed(props: {
         {(e) => <ExternalEmbed external={e().external} blurMedia={props.blurMedia} saveName={mediaFileName({handle: props.author, text: (props.record as {text?: string} | undefined)?.text, alt: parseAltFromGIFDescription(e().external.description ?? '').alt}, 'gif')} />}
       </Match>
       <Match when={props.embed.$type === 'app.bsky.embed.record#view' && (props.embed as Of<'app.bsky.embed.record#view'>)}>
-        {(e) => <Quote record={e().record} depth={depth()} quotedAt={(props.record as {createdAt?: string} | undefined)?.createdAt} />}
+        {(e) => (
+          /* A post quoting its own poll record: the post shows the poll card itself (PostCard), so nothing here. */
+          <Show when={!pollUriOf(props.record)}>
+            <Quote record={e().record} depth={depth()} quotedAt={(props.record as {createdAt?: string} | undefined)?.createdAt} />
+          </Show>
+        )}
       </Match>
       <Match
         when={props.embed.$type === 'app.bsky.embed.recordWithMedia#view' && (props.embed as Of<'app.bsky.embed.recordWithMedia#view'>)}
@@ -154,7 +160,9 @@ export function Embed(props: {
         {(e) => (
           <>
             <Embed embed={e().media} record={props.record} author={props.author} blurMedia={props.blurMedia} mediaReasons={props.mediaReasons} mediaBy={props.mediaBy} mediaNoOverride={props.mediaNoOverride} depth={depth()} />
-            <Quote record={e().record.record} depth={depth()} quotedAt={(props.record as {createdAt?: string} | undefined)?.createdAt} />
+            <Show when={!pollUriOf(props.record)}>
+              <Quote record={e().record.record} depth={depth()} quotedAt={(props.record as {createdAt?: string} | undefined)?.createdAt} />
+            </Show>
           </>
         )}
       </Match>

@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest'
 
-import {formatPronounRecord, loadPostCard, loadProfileCard} from './fetch'
+import {formatPronounRecord, loadPostCard, loadProfileCard, suspensionNote} from './fetch'
 import {
   handlePostPage,
   handlePrivatePostPage,
@@ -622,6 +622,8 @@ describe('a post Bluesky has taken down', () => {
     const net = takenDown()
     const card = await loadPostCard({name: DID, rkey: '3mytuuvegrc2q', url: 'https://x/p', fetchImpl: net.fetchImpl})
     expect(card.kind).toBe('post')
+    expect(card.kind === 'post' && card.accountNote).toBe('🚫 This account has been suspended by Bluesky. Shown from Zenith Social’s own copy.')
+    expect(card.kind === 'post' && statusContent(card)).toMatch(/^<p><i>🚫 This account has been suspended by Bluesky/)
     expect(net.calls.filter(u => u.includes('getPostThread'))).toEqual([
       expect.stringMatching(/^https:\/\/public\.api\.bsky\.app\//),
       expect.stringMatching(/^https:\/\/prism\.nearhorizon\.app\//),
@@ -632,11 +634,23 @@ describe('a post Bluesky has taken down', () => {
     const net = takenDown()
     const card = await loadProfileCard({name: DID, url: 'https://x/p', fetchImpl: net.fetchImpl})
     expect(card.kind).toBe('profile')
+    expect(card.kind === 'profile' && card.accountNote).toMatch(/suspended by Bluesky/)
   })
 
-  it('prism is not asked when Bluesky has the post', async () => {
+  it('prism is not asked when Bluesky has the post, and there is no note', async () => {
     const net = network()
-    await loadPostCard({name: DID, rkey: '3mytuuvegrc2q', url: 'https://x/p', fetchImpl: net.fetchImpl})
+    const card = await loadPostCard({name: DID, rkey: '3mytuuvegrc2q', url: 'https://x/p', fetchImpl: net.fetchImpl})
     expect(net.calls.some(u => u.startsWith('https://prism.nearhorizon.app/'))).toBe(false)
+    expect(card.kind === 'post' && card.accountNote).toBeUndefined()
+  })
+
+  it('names the host when the host has suspended the account', async () => {
+    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {status, headers: {'content-type': 'application/json'}})
+    const fetchImpl = vi.fn((url: string) => {
+      if (url.includes('getRepoStatus')) return Promise.resolve(json({did: DID, active: false, status: 'takendown'}))
+      return Promise.resolve(new Response('not found', {status: 404}))
+    })
+    expect(await suspensionNote(DID, 'https://pds.example', fetchImpl)).toBe('🚫 This account has been suspended by its host, pds.example. Shown from Zenith Social’s own copy.')
+    expect(await suspensionNote(DID, 'https://mottlegill.us-west.host.bsky.network', fetchImpl)).toMatch(/suspended by Bluesky\./)
   })
 })

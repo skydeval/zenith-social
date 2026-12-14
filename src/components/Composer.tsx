@@ -63,8 +63,9 @@ import {formatSets} from '#/horizon/identity/format'
 import {ComposeField, insertAtCaret} from './ComposeField'
 import {focusAfter, neighbourOf} from '../lib/focus'
 import {EmojiButton} from './EmojiPicker'
-import {AlertIcon, ChevronDownIcon, CloseIcon, EyeOffIcon, GlobeIcon, GripIcon, ImageIcon, LockIcon, PeopleIcon, PlusIcon} from './Icons'
+import {AlertIcon, ChevronDownIcon, CloseIcon, EyeOffIcon, GlobeIcon, GripIcon, ImageIcon, LockIcon, PeopleIcon, PlusIcon, PollIcon} from './Icons'
 import {provideContextMenu} from '../state/context-menu'
+import {DURATIONS, MAX_OPTIONS, MIN_OPTIONS, type PollDraft, pollDraftProblem, RESULT_VISIBILITY, type ResultVisibility} from '../lib/poll'
 import {openContextMenu} from './ContextMenuHost'
 import {announceDeck, deckSlots, insertComposeColumn, openRoute, startDrag} from '../state/deck'
 import {Menu, type MenuItem} from './Menu'
@@ -356,6 +357,9 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   /* Pictures as a carousel (swiped through) rather than a grid; more than a grid holds always are. */
   const [carousel, setCarousel] = createSignal(false)
   const asCarousel = () => images().length >= 2 && (carousel() || images().length > GRID_MAX_IMAGES)
+  /* A poll on the first post: public, quoting, kryphocron or Umbrae (those keep it inside the post, so none of it is public). */
+  const [poll, setPoll] = createSignal<PollDraft>()
+  const pollAllowed = () => true
   /* Which picture's alt text is open for writing (alt text is at most 2000 characters, as Bluesky's). */
   const [altFor, setAltFor] = createSignal<string>()
   const suggestedAlt = (g: Gif) => (g.content_description || g.title || '').trim()
@@ -520,9 +524,12 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     ),
   )
   const missingAltAll = () => missingAlt() || (settings.requireAltText && more().some((p) => p.images.some((i) => !i.alt.trim())))
-  const moreOk = () => more().every((p) => (p.text.trim() || p.images.length || p.gif) && MAX_GRAPHEMES - graphemes(p.text) >= 0)
+  const moreOk = () => more().every((p) => (p.text.trim() || p.images.length || p.gif) && MAX_GRAPHEMES - graphemes(p.text) >= 0 && (!p.poll || !pollDraftProblem(p.poll)))
+  /* The poll of the post the cursor is in: the toolbar's poll button adds or removes it. */
+  const activePoll = () => (activeMore() ? activeMore()!.poll : poll())
+  const pollOk = () => !poll() || (pollAllowed() && !pollDraftProblem(poll()!))
   const canSend = () =>
-    (!!text().trim() || images().length > 0 || !!gif() || videoDone()) && !videoBusy() && video()?.status !== 'error' && left() >= 0 && !missingAltAll() && moreOk()
+    (!!text().trim() || images().length > 0 || !!gif() || videoDone()) && !videoBusy() && video()?.status !== 'error' && left() >= 0 && !missingAltAll() && moreOk() && pollOk()
   /* Why it can't be posted yet, said when Post is pressed (WCAG 3.3.1): the button stays focusable. */
   const blockReason = (): string | undefined => {
     if (!(text().trim() || images().length > 0 || gif() || video())) return 'Write something to post.'
@@ -530,6 +537,9 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     if (video()?.status === 'error') return 'The video couldn’t be added. Remove it to post.'
     if (left() < 0) return `This post is ${-left()} ${-left() === 1 ? 'character' : 'characters'} over the limit.`
     if (missingAltAll()) return 'Add alt text to every image to post.'
+    if (poll() && pollDraftProblem(poll()!)) return pollDraftProblem(poll()!)
+    const badPoll = more().findIndex((p) => p.poll && pollDraftProblem(p.poll))
+    if (badPoll >= 0) return `Post ${badPoll + 2}: ${pollDraftProblem(more()[badPoll]!.poll!)}`
     const bad = more().findIndex((p) => !(p.text.trim() || p.images.length || p.gif) || MAX_GRAPHEMES - graphemes(p.text) < 0)
     if (bad >= 0) {
       const p = more()[bad]!
@@ -1160,6 +1170,8 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
             threadgate: t.replyTo || (!gate() && !isHid()) ? undefined : (allowFrom(shownGate()) as unknown[]),
             quotes: t.replyTo ? undefined : quotes(),
             langs: lang() ? lang().split(',').filter(Boolean) : undefined,
+            poll: poll(),
+            pollInline: isHid() || isKryph(),
           }).then((uris) => {
             if (!fromOther) void frontAfterPost({did: c.did, pdsClient: c.pdsClient, queryClient: c.queryClient}, uris[0], chosen, cleared).catch(() => showError('Posted, but who’s fronting couldn’t be updated.'))
             return uris
@@ -1974,6 +1986,16 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                       onLink={(link) => setMore((all) => all.map((x) => (x.id === p().id && x.link !== link ? {...x, link} : x)))}
                       onDismiss={(link) => setMore((all) => all.map((x) => (x.id === p().id ? {...x, link: undefined, noCards: [...(x.noCards ?? []), link]} : x)))}
                     />
+                    <Show when={p().poll}>
+                      {(pl) => (
+                        <PollFields
+                          poll={pl()}
+                          idBase={`${uid}-poll-${p().id}`}
+                          withPost={isHid() || isKryph()}
+                          onChange={(f) => setMore((all) => all.map((x) => (x.id === p().id ? {...x, poll: f(x.poll)} : x)))}
+                        />
+                      )}
+                    </Show>
                     <div class="cmp-tools-slot" id={`${uid}-tools-${p().id}`} />
                     <div class="cmp-more-foot">
                       <CharRing id={`compose-more-${p().id}-count`} left={MAX_GRAPHEMES - graphemes(p().text)} limit={MAX_GRAPHEMES} post={i + 2} />
@@ -2049,6 +2071,10 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                 </select>
               </Show>
             </div>
+            {/* The poll on the first post: its choices and how long it runs. The post's text is its question. */}
+            <Show when={poll()}>
+              {(pl) => <PollFields poll={pl()} idBase={`${uid}-poll`} onChange={setPoll} withPost={isHid() || isKryph()} />}
+            </Show>
             {/* GIFs open inside the composer, which grows for them and shrinks back after. */}
             <Show when={pickingGif()}>
               <GifPicker
@@ -2110,6 +2136,24 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                     }}
                   >
                     GIF
+                  </button>
+                </Show>
+                <Show when={pollAllowed()}>
+                  <button
+                    type="button"
+                    class="tool"
+                    aria-label={activePoll() ? 'Remove the poll' : 'Add a poll'}
+                    title={activePoll() ? 'Remove the poll' : 'Add a poll'}
+                    aria-pressed={!!activePoll()}
+                    onClick={() => {
+                      const m = activeMore()
+                      const fresh: PollDraft | undefined = activePoll() ? undefined : {options: ['', ''], durationMs: DURATIONS[2]!.ms}
+                      if (m) setMore((all) => all.map((x) => (x.id === m.id ? {...x, poll: fresh} : x)))
+                      else setPoll(fresh)
+                      if (fresh) requestAnimationFrame(() => document.getElementById(m ? `${uid}-poll-${m.id}-0` : `${uid}-poll-0`)?.focus())
+                    }}
+                  >
+                    <PollIcon />
                   </button>
                 </Show>
                 <EmojiButton onPick={(e) => insertAtCaret(activeField ?? field!, e)} />
@@ -2367,6 +2411,99 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
   )
 }
 
+
+/* A poll's choices, how long it runs, and who sees results: the same editor under any post of a thread. */
+function PollFields(props: {poll: PollDraft; idBase: string; onChange: (f: (cur: PollDraft | undefined) => PollDraft | undefined) => void; withPost: boolean}) {
+  return (
+    <fieldset class="cmp-poll">
+      <legend>Poll</legend>
+      {/* Index, not For: each box stays the same element while its text changes (For would remake it on every letter). */}
+      <Index each={props.poll.options}>
+        {(o, i) => (
+          <div class="cmp-poll-row">
+            <label class="sr" for={`${props.idBase}-${i}`}>
+              Choice {i + 1}
+            </label>
+            <input
+              id={`${props.idBase}-${i}`}
+              class="input"
+              type="text"
+              maxLength={200}
+              placeholder={`Choice ${i + 1}`}
+              value={o()}
+              onInput={(e) => {
+                const v = e.currentTarget.value
+                props.onChange((cur) => (cur ? {...cur, options: cur.options.map((x, j) => (j === i ? v : x))} : cur))
+              }}
+            />
+            <Show when={props.poll.options.length > MIN_OPTIONS}>
+              <button
+                type="button"
+                class="btn"
+                aria-label={`Remove choice ${i + 1}`}
+                onClick={() => {
+                  props.onChange((cur) => (cur ? {...cur, options: cur.options.filter((_, j) => j !== i)} : cur))
+                  requestAnimationFrame(() => document.getElementById(`${props.idBase}-${Math.max(0, i - 1)}`)?.focus())
+                }}
+              >
+                ✕
+              </button>
+            </Show>
+          </div>
+        )}
+      </Index>
+      <div class="cmp-poll-foot">
+        <Show when={props.poll.options.length < MAX_OPTIONS}>
+          <button
+            type="button"
+            class="btn"
+            onClick={() => {
+              const n = props.poll.options.length
+              props.onChange((cur) => (cur ? {...cur, options: [...cur.options, '']} : cur))
+              requestAnimationFrame(() => document.getElementById(`${props.idBase}-${n}`)?.focus())
+            }}
+          >
+            Add a choice
+          </button>
+        </Show>
+        <label class="cmp-poll-len">
+          Runs for{' '}
+          <select value={String(props.poll.durationMs)} onChange={(e) => props.onChange((cur) => (cur ? {...cur, durationMs: Number(e.currentTarget.value)} : cur))}>
+            <For each={DURATIONS}>{(d) => <option value={String(d.ms)}>{d.label}</option>}</For>
+          </select>
+        </label>
+        <button type="button" class="btn" onClick={() => props.onChange(() => undefined)}>
+          Remove poll
+        </button>
+      </div>
+      <div class="cmp-poll-foot">
+        <label class="cmp-poll-len">
+          <input type="checkbox" checked={!!props.poll.multiSelect} onChange={(e) => props.onChange((cur) => (cur ? {...cur, multiSelect: e.currentTarget.checked} : cur))} />
+          People can pick more than one
+        </label>
+        <label class="cmp-poll-len">
+          Results shown{' '}
+          <select value={props.poll.resultVisibility ?? 'afterVote'} onChange={(e) => props.onChange((cur) => (cur ? {...cur, resultVisibility: e.currentTarget.value as ResultVisibility} : cur))}>
+            <For each={RESULT_VISIBILITY}>{(r) => <option value={r.value}>{r.label}</option>}</For>
+          </select>
+        </label>
+      </div>
+      <p class="cmp-poll-note muted">
+        Votes are private: only the totals are ever shown.
+        {' '}
+        {(props.poll.resultVisibility ?? 'afterVote') === 'afterVote'
+          ? 'People see them once they’ve voted, and everyone when it ends.'
+          : props.poll.resultVisibility === 'afterEnd'
+            ? 'Everyone sees them when it ends; you see them all along.'
+            : props.poll.resultVisibility === 'creatorOnly'
+              ? 'Only you see them.'
+              : 'Everyone sees them all along.'}
+        {' '}These two can’t be changed after posting.
+        <Show when={props.withPost}> The poll stays with the post: only people who can see it can see or vote.</Show>
+      </p>
+    </fieldset>
+  )
+}
 
 const MAX_ALT = 2000
 

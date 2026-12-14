@@ -1,0 +1,40 @@
+{
+  "lexicon": 1,
+  "id": "app.nearhorizon.poll.vote",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "description": "A vote on a poll, kept privately in the voter's own only-me space. One per voter per poll: the rkey is the first 20 bytes of SHA-256(poll URI) in lowercase base32, unpadded. Matched to its poll by subject.uri.",
+      "record": {
+        "type": "object",
+        "required": [
+          "subject",
+          "options",
+          "createdAt"
+        ],
+        "properties": {
+          "subject": {
+            "type": "ref",
+            "ref": "com.atproto.repo.strongRef"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "options": {
+            "type": "array",
+            "minLength": 1,
+            "maxLength": 6,
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            },
+            "description": "Indexes into the poll's options, sorted, each once; exactly one unless the poll is multiSelect."
+          }
+        }
+      }
+    }
+  }
+}

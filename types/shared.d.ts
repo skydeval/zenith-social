@@ -31,6 +31,17 @@ declare module '#/features/followingV2/home/api/following' {
   }
 }
 
+declare module '#/horizon/poll-field' {
+  export const POLL_KEY: 'app.nearhorizon.poll'
+  export function setComposePoll(value: unknown, index?: number): void
+  export function withComposePoll<T extends object>(record: T, index: number): T
+}
+
+declare module '#/horizon/link-cards/fetch' {
+  /** The account's PDS, from its DID document. */
+  export function resolvePds(did: string, fetchImpl: typeof fetch): Promise<string | undefined>
+}
+
 declare module '#/horizon/link-cards/imdb' {
   export type ImdbCard = {title: string; description: string; image?: string}
   export function imdbIdOf(url: string): string | undefined

@@ -755,6 +755,8 @@ declare module '#/horizon/umbrae/private-account' {
 
 declare module '#/horizon/umbrae/rules/private' {
   export function readPrivateRules(owner: string, record?: unknown): import('#/horizon/umbrae/private-account').PrivateRule[]
+  /** The public alias of the owner's own record in their Private space; undefined for anything else. */
+  export function publicUri(spaceUri: string): string | undefined
 }
 
 declare module '#/horizon/umbrae/private-writes' {

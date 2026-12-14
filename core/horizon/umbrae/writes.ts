@@ -17,6 +17,7 @@
  */
 
 import {type Client} from '@atproto/lex'
+import {withComposePoll} from '#/horizon/poll-field'
 import {type AtUriString, toDatetimeString} from '@atproto/syntax'
 import {t} from '@lingui/core/macro'
 import {type QueryClient} from '@tanstack/react-query'
@@ -475,6 +476,8 @@ export async function postHidden(
             },
           }
         : {}),
+      // HORIZON: a poll on the first post, inline (core/horizon/poll-field.ts)
+      ...(withComposePoll({}, index) as Record<string, unknown>),
     }
     // Umbrae's own rules, before anything is sent (throws `Invalid`).
     validateRecord(uriResult.value, record)

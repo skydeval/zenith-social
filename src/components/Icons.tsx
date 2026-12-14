@@ -107,6 +107,18 @@ export function HashIcon() {
   )
 }
 
+/** A poll: three choices, each a round selector and an answer bar of its own length. */
+export function PollIcon() {
+  return (
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="5" cy="6" r="2" />
+      <circle cx="5" cy="12" r="2" />
+      <circle cx="5" cy="18" r="2" />
+      <path d="M10 6h10M10 12h6M10 18h8" />
+    </svg>
+  )
+}
+
 export function ListIcon() {
   return (
     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">

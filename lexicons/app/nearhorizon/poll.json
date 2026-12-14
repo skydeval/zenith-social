@@ -1,0 +1,83 @@
+{
+  "lexicon": 1,
+  "id": "app.nearhorizon.poll",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "tid",
+      "description": "A poll, public, in its author's repo (or inline under the post's app.nearhorizon.poll key in a kryphocron or Umbrae post). A post points at it with its app.nearhorizon.poll key, and embeds it when it quotes nothing else. Votes are private (app.nearhorizon.poll.vote) and counted by a serving app.",
+      "record": {
+        "type": "object",
+        "required": [
+          "options",
+          "endsAt",
+          "createdAt"
+        ],
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 3000,
+            "maxGraphemes": 300,
+            "description": "Optional; the post's text usually asks it."
+          },
+          "options": {
+            "type": "array",
+            "minLength": 2,
+            "maxLength": 6,
+            "items": {
+              "type": "ref",
+              "ref": "#option"
+            }
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "datetime",
+            "description": "5 minutes to 7 days after createdAt."
+          },
+          "closedAt": {
+            "type": "string",
+            "format": "datetime",
+            "description": "Set when the author closed the poll early. The only change counted after creation."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "datetime"
+          },
+          "multiSelect": {
+            "type": "boolean",
+            "description": "Voters may pick more than one choice. Fixed once posted."
+          },
+          "resultVisibility": {
+            "type": "string",
+            "knownValues": [
+              "afterVote",
+              "afterEnd",
+              "creatorOnly",
+              "always"
+            ],
+            "default": "afterVote",
+            "description": "Who sees the totals: afterVote (voters and the author; everyone once it ends), afterEnd (the author; everyone once it ends), creatorOnly (the author only), always (everyone, live). Fixed once posted."
+          }
+        }
+      }
+    },
+    "option": {
+      "type": "object",
+      "required": [
+        "text"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "maxGraphemes": 100
+        },
+        "removed": {
+          "type": "boolean",
+          "description": "Removed by the author while the poll ran; kept in place so later choices keep their index. Its votes no longer count."
+        }
+      }
+    }
+  }
+}

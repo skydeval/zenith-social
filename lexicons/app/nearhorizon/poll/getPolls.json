@@ -1,0 +1,149 @@
+{
+  "lexicon": 1,
+  "id": "app.nearhorizon.poll.getPolls",
+  "defs": {
+    "main": {
+      "type": "query",
+      "description": "Polls with their totals. Counts are present only for viewers the poll's resultVisibility allows (and the author always). Never lists voters.",
+      "parameters": {
+        "type": "params",
+        "required": [
+          "uris"
+        ],
+        "properties": {
+          "uris": {
+            "type": "array",
+            "maxLength": 25,
+            "items": {
+              "type": "string",
+              "maxLength": 2048,
+              "description": "A poll record's at:// URI, a kryphocron post's at:// URI, an Umbrae post's at:space URI, or a Private-account post's public alias."
+            }
+          }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "polls"
+          ],
+          "properties": {
+            "polls": {
+              "type": "array",
+              "items": {
+                "type": "ref",
+                "ref": "#pollView"
+              }
+            }
+          }
+        }
+      }
+    },
+    "pollView": {
+      "type": "object",
+      "required": [
+        "uri",
+        "cid",
+        "options",
+        "endsAt"
+      ],
+      "properties": {
+        "uri": {
+          "type": "string",
+          "maxLength": 2048,
+          "description": "As asked: an at:// or at:space URI."
+        },
+        "cid": {
+          "type": "string",
+          "format": "cid"
+        },
+        "question": {
+          "type": "string"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "#optionView"
+          }
+        },
+        "totalVotes": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many people voted."
+        },
+        "endsAt": {
+          "type": "string",
+          "format": "datetime"
+        },
+        "closedAt": {
+          "type": "string",
+          "format": "datetime"
+        },
+        "viewer": {
+          "type": "ref",
+          "ref": "#viewerState"
+        },
+        "multiSelect": {
+          "type": "boolean"
+        },
+        "resultVisibility": {
+          "type": "string",
+          "knownValues": [
+            "afterVote",
+            "afterEnd",
+            "creatorOnly",
+            "always"
+          ]
+        },
+        "editedAt": {
+          "type": "string",
+          "format": "datetime"
+        }
+      }
+    },
+    "optionView": {
+      "type": "object",
+      "required": [
+        "index",
+        "text"
+      ],
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "text": {
+          "type": "string"
+        },
+        "voteCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "removed": {
+          "type": "boolean"
+        }
+      }
+    },
+    "viewerState": {
+      "type": "object",
+      "required": [
+        "isCreator"
+      ],
+      "properties": {
+        "isCreator": {
+          "type": "boolean"
+        },
+        "votedOptions": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+}

@@ -24,9 +24,13 @@ import {PRIVATE_POSTING} from '#/horizon/switches'
 import {chooseHiddenFeeds, chooseHiddenGroup, type FeedRef, resetHiddenCompose, setHidden} from '#/horizon/umbrae/compose'
 
 import {accountPrefs} from '../state/account-prefs'
+import {isPrivateAccount} from '../state/private-account'
 import {settings} from '../state/settings'
 import type {PostView} from '../types'
 import type {Bridge} from './bridge'
+import {setComposePoll} from '#/horizon/poll-field'
+import {createPoll, deletePoll} from './polls'
+import {inlinePoll, type PollDraft} from '../lib/poll'
 import {getPostingState} from '#/horizon/posting-as/compose-store'
 import {showMessage} from '../state/interactions'
 
@@ -160,7 +164,7 @@ const interaction = () => accountPrefs()?.postInteractionSettings as {threadgate
 
 /** One post of a thread being composed. `id` keys its content warning in the core compose store. */
 /** A post of the thread; a GIF (from the GIF picker, with its alt text) takes the place of images. */
-export type DraftPost = {id: string; text: string; images: ComposeImage[]; carousel?: boolean; labels?: string[]; gif?: {gif: unknown; alt: string}; video?: unknown; /** Its link card: the link it's made from. */ link?: string; /** Links whose card was removed with its ✕ (they stay away). */ noCards?: string[]}
+export type DraftPost = {id: string; text: string; images: ComposeImage[]; carousel?: boolean; labels?: string[]; gif?: {gif: unknown; alt: string}; video?: unknown; /** Its link card: the link it's made from. */ link?: string; /** Links whose card was removed with its ✕ (they stay away). */ noCards?: string[]; /** A poll on this post of the thread. */ poll?: PollDraft}
 
 /** What the composer chose beyond the first post's text and images. */
 export type ComposeExtra = {
@@ -180,6 +184,10 @@ export type ComposeExtra = {
   langs?: string[]
   /** The first post's link card: the link it's made from (the core post() reads the page and uploads its picture). */
   firstLink?: string
+  /** A poll on the first post (a later post's is on it, in `more`). Public: its record is made first, and the post points at it. */
+  poll?: PollDraft
+  /** The post is kryphocron or Umbrae: the poll goes inside it instead, so none of it is public. */
+  pollInline?: boolean
 }
 
 export function buildThread(text: string, quote: PostView | undefined, images: ComposeImage[] = [], extra: ComposeExtra = {}) {
@@ -256,6 +264,39 @@ export async function sendCompose(
     receipt = beginPostingPublish(clients, thread as {threadgate?: unknown}, queryClient as never)
     clients = receipt.clients as typeof clients
   }
+  /*
+   * A poll on any post of the thread. Kryphocron or Umbrae: inside the post
+   * itself. Public: its record first, in the posting account's repo; the
+   * post points at it under its `app.nearhorizon.poll` key only. It doesn't
+   * quote the poll: Bluesky's AppView shows a quote of a record it doesn't
+   * know as "Deleted", while an unknown key leaves it a plain post there. If
+   * the post fails, the public polls go too.
+   */
+  const drafts: Array<PollDraft | undefined> = [extra.poll, ...(extra.more ?? []).map((p) => p.poll)]
+  const made: Array<{uri: string; cid: string}> = []
+  /* Anything that sends this post somewhere private (a private reply or quote, a Private account) keeps the poll inside it too. */
+  const pollAuthor = asOther && s.did ? s.did : bridge.clients.did
+  const inline =
+    drafts.some(Boolean) &&
+    (extra.pollInline ||
+      [target.replyTo?.uri, target.quote?.uri].some((u) => isHidden(u) || (!!u && isPrivatePostUri(u)) || (!!u && u.startsWith('at:space/'))) ||
+      (await isPrivateAccount(pollAuthor)))
+  try {
+    for (const [i, d] of drafts.entries()) {
+      if (!d) continue
+      if (inline) {
+        setComposePoll(inlinePoll(d), i)
+        continue
+      }
+      const poll = await createPoll(clients.pdsClient, pollAuthor, d)
+      made.push(poll)
+      setComposePoll({uri: poll.uri, cid: poll.cid}, i)
+    }
+  } catch (e) {
+    for (const poll of made) await deletePoll(clients.pdsClient, poll).catch(() => {})
+    setComposePoll(undefined)
+    throw e
+  }
   const res = await corePost(queryClient as never, {
     thread: thread as never,
     replyTo: target.replyTo?.uri,
@@ -265,6 +306,11 @@ export async function sendCompose(
     ...clients,
     onStateChange,
   })
+    .catch(async (e: unknown) => {
+      for (const poll of made) await deletePoll(clients.pdsClient, poll).catch(() => {})
+      throw e
+    })
+    .finally(() => setComposePoll(undefined))
   /* Umbrae posts never move the front (as before they gave an address back). */
   receipt?.afterPublish(isHidden(res.uris[0]) ? undefined : res.uris[0])
   if (receipt?.postedAs) showMessage(`Posted as @${receipt.postedAs}`)

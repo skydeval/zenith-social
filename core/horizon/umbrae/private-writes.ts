@@ -12,6 +12,7 @@
  */
 
 import {type Client} from '@atproto/lex'
+import {withComposePoll} from '#/horizon/poll-field'
 import {toDatetimeString} from '@atproto/syntax'
 import {type QueryClient} from '@tanstack/react-query'
 
@@ -192,6 +193,8 @@ export async function postPrivateSpace(queryClient: QueryClient, opts: PostOpts)
       ...(langs?.length ? {langs} : {}),
       ...(reply ? {reply} : {}),
       ...(draft.labels.length ? {labels: {$type: 'com.atproto.label.defs#selfLabels', values: draft.labels.map(val => ({val}))}} : {}),
+      // HORIZON: a poll on the first post, inline (core/horizon/poll-field.ts)
+      ...(withComposePoll({}, i) as Record<string, unknown>),
     }
     check(space, did, POST, rkey, record)
     const out = await createSpaceRecord(pds, {space: space.toString(), repo: did, collection: POST, rkey, record})

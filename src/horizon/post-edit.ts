@@ -21,6 +21,24 @@ import type {PostView} from '../types'
 
 export const EDIT_WINDOW_MS = 5 * 60_000
 const PUBLIC_POST = /^at:\/\/([^/]+)\/app\.bsky\.feed\.post\/([^/]+)$/
+const KRYPHOCRON_POST = /^at:\/\/([^/]+)\/tools\.kryphocron\.feed\.postPrivate\/([^/]+)$/
+const SPACE_POST = /^at:space\/[^/]+\/[^/]+\/[^/]+\/([^/]+)\/([^/]+)\/([^/]+)$/
+
+/** Whether kryphocron posts can be edited (their polls with them). */
+export const KRYPHOCRON_EDITS = false
+
+export type EditKind = 'public' | 'kryphocron' | 'umbrae'
+
+/** What kind of post this is for editing, and whose it is; undefined for one that can't be edited. */
+export function editKindOf(uri: string): {kind: EditKind; author: string} | undefined {
+  const pub = PUBLIC_POST.exec(uri)
+  if (pub) return {kind: 'public', author: pub[1]!}
+  const kr = KRYPHOCRON_POST.exec(uri)
+  if (kr) return {kind: 'kryphocron', author: kr[1]!}
+  const sp = SPACE_POST.exec(uri)
+  if (sp && (sp[2] === 'tools.umbrae.post' || sp[2] === 'app.bsky.feed.post')) return {kind: 'umbrae', author: sp[1]!}
+  return undefined
+}
 
 /** When the post was first indexed (the edit window runs from then). */
 export function postedAt(post: PostView): number {
