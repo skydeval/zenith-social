@@ -102,7 +102,6 @@ export async function suspensionNote(
   pds: string | undefined,
   fetchImpl: Fetch,
 ): Promise<string | undefined> {
-  const COPY = 'Shown from Zenith Social’s own copy.'
   const [appview, repo] = await Promise.all([
     xrpcError(fetchImpl, `${PUBLIC_APPVIEW}/xrpc/app.bsky.actor.getProfile?actor=${encodeURIComponent(did)}`),
     pds ? getJson(fetchImpl, `${pds}/xrpc/com.atproto.sync.getRepoStatus?did=${encodeURIComponent(did)}`) : undefined,
@@ -111,9 +110,9 @@ export async function suspensionNote(
   if (pds && (status === 'takendown' || status === 'suspended')) {
     const by = hostName(pds)
     const who = by === 'Bluesky' ? 'Bluesky' : `its host, ${by}`
-    return `🚫 This account has been ${status === 'suspended' ? 'temporarily ' : ''}suspended by ${who}. ${COPY}`
+    return `🚫 This account has been ${status === 'suspended' ? 'temporarily ' : ''}suspended by ${who}.`
   }
-  if (appview === 'AccountTakedown') return `🚫 This account has been suspended by Bluesky. ${COPY}`
+  if (appview === 'AccountTakedown') return `🚫 This account has been suspended by Bluesky.`
   return undefined
 }
 

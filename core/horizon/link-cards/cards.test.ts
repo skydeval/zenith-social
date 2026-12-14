@@ -622,7 +622,7 @@ describe('a post Bluesky has taken down', () => {
     const net = takenDown()
     const card = await loadPostCard({name: DID, rkey: '3mytuuvegrc2q', url: 'https://x/p', fetchImpl: net.fetchImpl})
     expect(card.kind).toBe('post')
-    expect(card.kind === 'post' && card.accountNote).toBe('🚫 This account has been suspended by Bluesky. Shown from Zenith Social’s own copy.')
+    expect(card.kind === 'post' && card.accountNote).toBe('🚫 This account has been suspended by Bluesky.')
     expect(card.kind === 'post' && statusContent(card)).toMatch(/^<p><i>🚫 This account has been suspended by Bluesky/)
     expect(net.calls.filter(u => u.includes('getPostThread'))).toEqual([
       expect.stringMatching(/^https:\/\/public\.api\.bsky\.app\//),
@@ -650,7 +650,7 @@ describe('a post Bluesky has taken down', () => {
       if (url.includes('getRepoStatus')) return Promise.resolve(json({did: DID, active: false, status: 'takendown'}))
       return Promise.resolve(new Response('not found', {status: 404}))
     })
-    expect(await suspensionNote(DID, 'https://pds.example', fetchImpl)).toBe('🚫 This account has been suspended by its host, pds.example. Shown from Zenith Social’s own copy.')
+    expect(await suspensionNote(DID, 'https://pds.example', fetchImpl)).toBe('🚫 This account has been suspended by its host, pds.example.')
     expect(await suspensionNote(DID, 'https://mottlegill.us-west.host.bsky.network', fetchImpl)).toMatch(/suspended by Bluesky\./)
   })
 })
