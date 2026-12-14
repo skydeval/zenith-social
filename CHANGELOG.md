@@ -5,6 +5,25 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.43] - 2026-12-14
+
+### Added
+
+- Polls. The poll button in the composer adds one to a post: up to six
+  choices, one answer or several, how long it runs, and who sees the
+  results (after voting, after it ends, only you, or everyone at any
+  time). A poll can go on any post of a thread, on a reply or a quote
+  post, and on kryphocron and Umbrae posts. Votes are private: no one
+  sees who voted for what. Voting needs Umbrae on (Settings › Zenith),
+  which is what keeps your vote private. The poll's author can edit it or
+  end it early.
+  Apps without polls show the post as a plain post.
+
+### Changed
+
+- When a link preview shows a post or profile from an account that
+  Bluesky or its host has suspended, the preview now says so first.
+
 ## [0.3.42] - 2026-12-14
 
 ### Fixed
