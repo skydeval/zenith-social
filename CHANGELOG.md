@@ -5,6 +5,14 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.42] - 2026-12-14
+
+### Fixed
+
+- A link to a post or profile that Bluesky has taken down, but that
+  Zenith Social still shows, gets its preview in Discord and other chat
+  apps again, instead of "This post may have been deleted".
+
 ## [0.3.41] - 2026-12-13
 
 ### Added
