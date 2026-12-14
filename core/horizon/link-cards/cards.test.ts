@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest'
 
-import {formatPronounRecord} from './fetch'
+import {formatPronounRecord, loadPostCard, loadProfileCard} from './fetch'
 import {
   handlePostPage,
   handlePrivatePostPage,
@@ -595,5 +595,48 @@ describe('the handlers', () => {
     )
     expect(res.status).toBe(404)
     expect(net.calls).toEqual([])
+  })
+})
+
+describe('a post Bluesky has taken down', () => {
+  /* Bluesky's AppView says NotFound; prism, Zenith Social's, still has it. */
+  function takenDown() {
+    const calls: string[] = []
+    const json = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), {status, headers: {'content-type': 'application/json'}})
+    const fetchImpl = vi.fn((url: string) => {
+      calls.push(url)
+      const prism = url.startsWith('https://prism.nearhorizon.app/')
+      if (url.includes('getPostThread')) {
+        return Promise.resolve(prism ? json({thread: post(images([image(1)]))}) : json({error: 'NotFound'}, 400))
+      }
+      if (url.includes('getProfile')) {
+        return Promise.resolve(prism ? json({did: DID, handle: 'wren.example', displayName: 'Wren'}) : json({error: 'AccountTakedown'}, 400))
+      }
+      return Promise.resolve(new Response('not found', {status: 404}))
+    })
+    return {calls, fetchImpl}
+  }
+
+  it('gets its card from prism', async () => {
+    const net = takenDown()
+    const card = await loadPostCard({name: DID, rkey: '3mytuuvegrc2q', url: 'https://x/p', fetchImpl: net.fetchImpl})
+    expect(card.kind).toBe('post')
+    expect(net.calls.filter(u => u.includes('getPostThread'))).toEqual([
+      expect.stringMatching(/^https:\/\/public\.api\.bsky\.app\//),
+      expect.stringMatching(/^https:\/\/prism\.nearhorizon\.app\//),
+    ])
+  })
+
+  it('a profile does too', async () => {
+    const net = takenDown()
+    const card = await loadProfileCard({name: DID, url: 'https://x/p', fetchImpl: net.fetchImpl})
+    expect(card.kind).toBe('profile')
+  })
+
+  it('prism is not asked when Bluesky has the post', async () => {
+    const net = network()
+    await loadPostCard({name: DID, rkey: '3mytuuvegrc2q', url: 'https://x/p', fetchImpl: net.fetchImpl})
+    expect(net.calls.some(u => u.startsWith('https://prism.nearhorizon.app/'))).toBe(false)
   })
 })

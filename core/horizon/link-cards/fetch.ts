@@ -1,6 +1,6 @@
 /*
  * The lookups behind a link card (`status.ts`): the post from Bluesky's
- * public AppView, and from the author's own repo their pronouns and the
+ * public AppView (prism's when Bluesky's has none), and from the author's own repo their pronouns and the
  * video file. Every request is public, unauthenticated and short; a failed
  * one leaves its part off the card (no pronouns, no video) or, for the post
  * itself, gives the "not found" card. `fetchImpl` is injected so tests run
@@ -24,6 +24,13 @@ import {buildPostCard, type Card} from './status'
 
 /** Bluesky's public AppView, as a signed-out bsky.app reads it. */
 export const PUBLIC_APPVIEW = 'https://public.api.bsky.app'
+
+/**
+ * Prism, Zenith Social's AppView: asked when Bluesky's has nothing, so a
+ * post or profile prism holds (one Bluesky has taken down, say) still gets
+ * its card, as it still shows in Zenith Social.
+ */
+export const PRISM_APPVIEW = 'https://prism.nearhorizon.app'
 
 /** The PLC directory, for a did:plc's document. */
 export const PLC_DIRECTORY = 'https://plc.directory'
@@ -50,6 +57,17 @@ async function getJson(
   } catch {
     return undefined
   }
+}
+
+/** From Bluesky's AppView, else prism's when Bluesky's has no `key` in its answer. */
+async function getView(
+  fetchImpl: Fetch,
+  path: string,
+  key: (body: Record<string, unknown>) => unknown,
+): Promise<Record<string, unknown> | undefined> {
+  const bsky = await getJson(fetchImpl, `${PUBLIC_APPVIEW}/xrpc/${path}`)
+  if (bsky && key(bsky)) return bsky
+  return (await getJson(fetchImpl, `${PRISM_APPVIEW}/xrpc/${path}`)) ?? bsky
 }
 
 const HANDLE_RE =
@@ -207,9 +225,10 @@ export async function loadProfileCard({
   const did = await resolveName(name, fetchImpl)
   if (!did) return {kind: 'missing-profile', url}
   const [profile, pds] = await Promise.all([
-    getJson(
+    getView(
       fetchImpl,
-      `${PUBLIC_APPVIEW}/xrpc/app.bsky.actor.getProfile?actor=${encodeURIComponent(did)}`,
+      `app.bsky.actor.getProfile?actor=${encodeURIComponent(did)}`,
+      b => b.did,
     ),
     resolvePds(did, fetchImpl),
   ])
@@ -305,9 +324,10 @@ export async function loadPostCard({
   if (!did) return {kind: 'missing', url}
   const uri = `at://${did}/app.bsky.feed.post/${rkey}`
   const [threadBody, pds] = await Promise.all([
-    getJson(
+    getView(
       fetchImpl,
-      `${PUBLIC_APPVIEW}/xrpc/app.bsky.feed.getPostThread?uri=${encodeURIComponent(uri)}&depth=0&parentHeight=1`,
+      `app.bsky.feed.getPostThread?uri=${encodeURIComponent(uri)}&depth=0&parentHeight=1`,
+      b => (b.thread as {post?: unknown} | undefined)?.post,
     ),
     resolvePds(did, fetchImpl),
   ])
