@@ -2,7 +2,7 @@ import {createResource, createSignal, createUniqueId, For, Show} from 'solid-js'
 import {A} from '@solidjs/router'
 import {Portal} from 'solid-js/web'
 
-import {BADGE_SHAPES, type BadgeDesign, gradientVector, type HeldBadge, MARK_CHECK, MARK_SCALE, markFontSize, outlineGeometry, type ShownBadge} from '#/horizon/verification/badges'
+import {BADGE_SHAPES, type BadgeDesign, gradientVector, type HeldBadge, MARK_SCALE, markFontSize, outlineGeometry, type ShownBadge} from '#/horizon/verification/badges'
 
 import {displayName, profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
@@ -22,6 +22,13 @@ import {Dialog} from './Dialog'
  * of 11.5 in 12): a badge after a name is as big as the check beside it.
  */
 const SHAPE_REACH: Record<string, number> = {check: 9.4, seal: 10.34, shield: 10.4, star: 10.5, circle: 10, heart: 10, diamond: 10.5}
+
+/** Bluesky's check, inside its circle of 11.5: Horizon's check is drawn the same, sized to its shape. */
+export const BLUESKY_CHECK =
+  'M17.659 8.175a1.36 1.36 0 0 1 0 1.925l-6.224 6.223a1.36 1.36 0 0 1-1.925 0L6.4 13.212a1.361 1.361 0 0 1 1.925-1.925l2.149 2.148 5.26-5.26a1.36 1.36 0 0 1 1.925 0Z'
+
+/** The check's scale in `shape`: as big against the shape as Bluesky's is against its circle. */
+const checkScale = (shape: string) => Math.round(((SHAPE_REACH[shape] ?? 10) / 11.5) * 1000) / 1000
 
 function viewBoxFor(shape: string): string {
   const reach = SHAPE_REACH[shape]
@@ -73,7 +80,7 @@ export function BadgeIcon(props: {light: BadgeDesign; dark: BadgeDesign; size: n
         </Show>
         <Show when={d().mark}>
           {(m) => (
-            <g transform={`translate(12 12) scale(${MARK_SCALE}) translate(-12 -12)`}>
+            <g transform={`translate(12 12) scale(${m().kind === 'check' ? checkScale(d().shape) : MARK_SCALE}) translate(-12 -12)`}>
               <Show
                 when={m().kind === 'check'}
                 fallback={
@@ -82,7 +89,7 @@ export function BadgeIcon(props: {light: BadgeDesign; dark: BadgeDesign; size: n
                   </text>
                 }
               >
-                <path d={MARK_CHECK} fill={m().color} />
+                <path d={BLUESKY_CHECK} fill={m().color} fill-rule="evenodd" clip-rule="evenodd" />
               </Show>
             </g>
           )}

@@ -2,12 +2,10 @@ import {Show} from 'solid-js'
 
 import {accountPrefs} from '../state/account-prefs'
 import {shownBadges} from '../state/badges'
-import {HorizonBadges} from './HorizonBadges'
+import {BLUESKY_CHECK as CHECK, HorizonBadges} from './HorizonBadges'
 
 /* Bluesky's verification badges, in Bluesky's blue. */
 const BLUESKY_BLUE = '#006AFF'
-const CHECK =
-  'M17.659 8.175a1.36 1.36 0 0 1 0 1.925l-6.224 6.223a1.36 1.36 0 0 1-1.925 0L6.4 13.212a1.361 1.361 0 0 1 1.925-1.925l2.149 2.148 5.26-5.26a1.36 1.36 0 0 1 1.925 0Z'
 const VERIFIER_SHAPE =
   'M8.792 1.615a4.154 4.154 0 0 1 6.416 0 4.15 4.15 0 0 0 3.146 1.515 4.154 4.154 0 0 1 4 5.017 4.15 4.15 0 0 0 .777 3.404 4.154 4.154 0 0 1-1.427 6.255 4.15 4.15 0 0 0-2.177 2.73 4.154 4.154 0 0 1-5.781 2.784 4.15 4.15 0 0 0-3.492 0 4.154 4.154 0 0 1-5.78-2.784 4.15 4.15 0 0 0-2.178-2.73A4.154 4.154 0 0 1 .87 11.551a4.15 4.15 0 0 0 .776-3.404 4.154 4.154 0 0 1 4-5.017 4.15 4.15 0 0 0 3.146-1.515Z'
 const VERIFIER_CHECK =
