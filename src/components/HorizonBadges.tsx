@@ -16,6 +16,20 @@ import {Dialog} from './Dialog'
  * outline inside it, the mark centred at 55%; an image badge is prism's
  * picture over the box; the dark design in Dim and Dark.
  */
+/*
+ * How far each shape reaches from the centre (of 12). The view is cropped to
+ * it so every shape fills its box as Bluesky's check fills its own (a circle
+ * of 11.5 in 12): a badge after a name is as big as the check beside it.
+ */
+const SHAPE_REACH: Record<string, number> = {check: 9.4, seal: 10.34, shield: 10.4, star: 10.5, circle: 10, heart: 10, diamond: 10.5}
+
+function viewBoxFor(shape: string): string {
+  const reach = SHAPE_REACH[shape]
+  if (!reach) return '0 0 24 24'
+  const half = Math.round(((reach * 12) / 11.5) * 100) / 100
+  return `${12 - half} ${12 - half} ${half * 2} ${half * 2}`
+}
+
 export function BadgeIcon(props: {light: BadgeDesign; dark: BadgeDesign; size: number}) {
   const gid = `badge-${createUniqueId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const d = () => (theme() === 'light' ? props.light : props.dark)
@@ -28,7 +42,7 @@ export function BadgeIcon(props: {light: BadgeDesign; dark: BadgeDesign; size: n
     return o ? {...outlineGeometry(o.width), color: o.color} : undefined
   }
   return (
-    <svg class="badge-icon" width={props.size} height={props.size} viewBox="0 0 24 24" aria-hidden="true">
+    <svg class="badge-icon" width={props.size} height={props.size} viewBox={viewBoxFor(d().shape)} aria-hidden="true">
       <Show
         when={d().shape !== 'image'}
         fallback={
