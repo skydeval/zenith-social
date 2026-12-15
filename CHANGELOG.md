@@ -5,6 +5,14 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.47] - 2026-12-14
+
+### Fixed
+
+- Changing your password in Settings › Account works again. Asking for
+  the code failed with "DPoP requests cannot be proxied" for accounts on
+  Bluesky's servers.
+
 ## [0.3.46] - 2026-12-14
 
 ### Changed
