@@ -87,14 +87,75 @@ async function voteRef(pds: Client, me: string, pollUri: string) {
   return {space: (await ensureOnlyMe(pds, me)).toString(), repo: me, collection: VOTE_COLLECTION, rkey: await voteRkey(pollUri)}
 }
 
-/** Vote (or change the vote): the voter's only-me space, which only they and prism read. */
-export async function castVote(pds: Client, me: string, poll: Ref, options: number[]): Promise<void> {
-  await putSpaceRecord(pds, {...(await voteRef(pds, me, poll.uri)), record: voteRecord(poll, options)})
+/**
+ * Where a vote goes: `space`, the voter's only-me space (only they and prism
+ * read it), for an account with spaces (its DID document has the atproto KEM
+ * key) and Zenith Social's permission for them; `public`, a plain record in
+ * the voter's repo that anyone can read, for an account without spaces;
+ * `grant`, spaces but not the permission yet (the poll asks for it);
+ * undefined while that's still being found out.
+ */
+export type VoteWhere = 'space' | 'public' | 'grant'
+
+export async function voteWhere(me: string, granted: boolean | undefined): Promise<VoteWhere | undefined> {
+  const {accountHasSpacesKey} = await import('#/horizon/umbrae/support')
+  if (!(await accountHasSpacesKey(me))) return 'public'
+  if (granted === undefined) return undefined
+  return granted ? 'space' : 'grant'
 }
 
-/** Take the vote back (before the poll ends; after, the count stays as it was). */
-export async function withdrawVote(pds: Client, me: string, pollUri: string): Promise<void> {
-  await deleteSpaceRecord(pds, await voteRef(pds, me, pollUri))
+/** Vote (or change the vote), in the voter's only-me space or, without spaces, in their repo for all to see. */
+export async function castVote(pds: Client, me: string, poll: Ref, options: number[], where: 'space' | 'public' = 'space'): Promise<void> {
+  const record = voteRecord(poll, options)
+  if (where === 'public') {
+    /* Never a public vote on an inline poll: its subject is a kryphocron or Umbrae post's address. */
+    if (!isPublicPollUri(poll.uri)) throw new Error('This poll can only be voted on with spaces.')
+    await pds.call(com.atproto.repo.putRecord, {repo: me as never, collection: VOTE_COLLECTION as never, rkey: await voteRkey(poll.uri), record: record as never})
+    return
+  }
+  await putSpaceRecord(pds, {...(await voteRef(pds, me, poll.uri)), record})
+}
+
+/** Take the vote back (before the poll ends; after, the count stays as it was), from wherever it is. */
+export async function withdrawVote(pds: Client, me: string, pollUri: string, where: 'space' | 'public' = 'space'): Promise<void> {
+  const rkey = await voteRkey(pollUri)
+  await Promise.all([
+    pds.call(com.atproto.repo.deleteRecord, {repo: me as never, collection: VOTE_COLLECTION as never, rkey}).catch((e) => {
+      if (where === 'public') throw e
+    }),
+    where === 'space' ? deleteSpaceRecord(pds, await voteRef(pds, me, pollUri)) : undefined,
+  ])
+}
+
+/**
+ * Votes an account made in public before it had spaces, moved into its
+ * only-me space now that it has them: each is written there under the same
+ * key, then the public one deleted (prism counts one vote per voter per poll
+ * either way). Returns how many moved. Once only per account and session.
+ */
+const moved = new Set<string>()
+export async function movePublicVotes(pds: Client, me: string): Promise<number> {
+  if (moved.has(me)) return 0
+  moved.add(me)
+  let n = 0
+  let cursor: string | undefined
+  do {
+    const page = (await pds.call(com.atproto.repo.listRecords, {repo: me as never, collection: VOTE_COLLECTION as never, limit: 100, ...(cursor ? {cursor} : {})})) as unknown as {
+      cursor?: string
+      records?: Array<{uri: string; value: Record<string, unknown>}>
+    }
+    for (const r of page.records ?? []) {
+      const subject = (r.value as {subject?: {uri?: unknown}}).subject
+      if (typeof subject?.uri !== 'string' || !isPublicPollUri(subject.uri)) continue
+      const ref = await voteRef(pds, me, subject.uri)
+      if (r.uri.split('/').pop() !== ref.rkey) continue
+      await putSpaceRecord(pds, {...ref, record: r.value})
+      await pds.call(com.atproto.repo.deleteRecord, {repo: me as never, collection: VOTE_COLLECTION as never, rkey: ref.rkey})
+      n++
+    }
+    cursor = page.cursor
+  } while (cursor)
+  return n
 }
 
 /**
@@ -139,6 +200,9 @@ export async function pollFromAuthor(uri: string, fetchImpl: typeof fetch = fetc
 }
 
 const POLL_URI = /^at:\/\/[^/]+\/app\.nearhorizon\.poll\/[^/]+$/
+
+/** A public poll record's address (not a kryphocron or Umbrae post's inline poll). */
+export const isPublicPollUri = (uri: string) => POLL_URI.test(uri)
 
 /**
  * A post's poll: from its `app.nearhorizon.poll` key (a pointer to a public

@@ -1,7 +1,7 @@
 import {A} from '@solidjs/router'
 import {createResource, createSignal, For, onCleanup, Show} from 'solid-js'
 
-import {castVote, changePoll, getPolls, pollChangeable, pollFromAuthor, withdrawVote} from '../horizon/polls'
+import {castVote, changePoll, getPolls, isPublicPollUri, pollChangeable, pollFromAuthor, voteWhere, withdrawVote} from '../horizon/polls'
 import {PollEditor} from './PollEditor'
 import {umbraeGrantedNow} from '../horizon/umbrae'
 import {percentages, pollEnded, pollFromRecord, type PollView, timeLeft, voterShares} from '../lib/poll'
@@ -13,9 +13,10 @@ import {showError} from '../state/interactions'
 /*
  * A poll in a post. Choices are buttons until you vote; then (and for its
  * author, and once it's over) each choice shows its share. Your vote goes
- * into your only-me Umbrae space, which only you and prism read, so voting
- * needs Umbrae; prism counts and shows only totals. While it runs you can
- * change your vote or take it back.
+ * into your only-me space, which only you and prism read, when your account
+ * has spaces; without them it's a public record in your repo, and the poll
+ * says so before you vote. prism counts both and shows only totals. While it
+ * runs you can change your vote or take it back.
  */
 
 /* Polls on screen are asked of prism together, once per moment. */
@@ -47,6 +48,17 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
 export function PollCard(props: {uri: string; cid?: string; inline?: unknown; postUri?: string}) {
   const {bridge} = useApp()
   const me = bridge.clients.did
+  /* Where your vote goes: your space, in public (no spaces), or spaces waiting on Zenith Social's permission. */
+  const [voteSpot] = createResource(
+    () => (me && !isGuest() ? {me, granted: umbraeGrantedNow()} : undefined),
+    ({me, granted}) => voteWhere(me, granted),
+  )
+  /* A public vote only ever on a public poll record: on a kryphocron or Umbrae poll it would make that post's address public (prism ignores those too). */
+  const publicPoll = () => isPublicPollUri(props.uri)
+  const voteIn = () => {
+    const w = voteSpot.latest
+    return w === 'space' || (w === 'public' && publicPoll()) ? w : undefined
+  }
   const [tick, setTick] = createSignal(0)
   const [poll, {mutate}] = createResource(
     () => ({uri: props.uri, n: tick()}),
@@ -92,7 +104,7 @@ export function PollCard(props: {uri: string; cid?: string; inline?: unknown; po
   const [peek, setPeek] = createSignal(false)
   const showResults = () => hasCounts() && (hasVoted() || ended() || peek() || !canVote())
   const counted = () => !!(p() as {counted?: boolean} | undefined)?.counted
-  const canVote = () => counted() && !ended() && !isGuest() && !!me && umbraeGrantedNow() === true
+  const canVote = () => counted() && !ended() && !isGuest() && !!me && !!voteIn()
   const total = () => p()?.totalVotes ?? live().reduce((a, o) => a + (o.voteCount ?? 0), 0)
   /* Single choice: shares of the votes (adding to 100). Multi-select: the share of voters who picked each. */
   const shares = () => (multi() ? voterShares(live().map((o) => o.voteCount ?? 0), total()) : percentages(live().map((o) => o.voteCount ?? 0)))
@@ -100,14 +112,15 @@ export function PollCard(props: {uri: string; cid?: string; inline?: unknown; po
 
   const vote = async (options: number[] | undefined) => {
     const cur = p()
-    if (!cur || !me || busy()) return
+    const w = voteIn()
+    if (!cur || !me || !w || busy()) return
     setBusy(true)
     const before = cur.viewer
     /* Shown at once; prism's counts follow when it has stored the vote. */
     mutate({...cur, viewer: {isCreator: before?.isCreator ?? isAuthor(), ...(options ? {votedOptions: options} : {})}})
     try {
-      if (!options) await withdrawVote(bridge.clients.pdsClient, me, cur.uri)
-      else await castVote(bridge.clients.pdsClient, me, {uri: cur.uri, cid: cur.cid}, options)
+      if (!options) await withdrawVote(bridge.clients.pdsClient, me, cur.uri, w)
+      else await castVote(bridge.clients.pdsClient, me, {uri: cur.uri, cid: cur.cid}, options, w)
       setPicked([])
       readAgain()
     } catch (e) {
@@ -276,10 +289,16 @@ export function PollCard(props: {uri: string; cid?: string; inline?: unknown; po
           <Show when={!ended() && !counted()}>
             <p class="poll-note muted">Votes on this poll can’t be counted right now, so voting is off.</p>
           </Show>
-          <Show when={counted() && !ended() && !isGuest() && umbraeGrantedNow() !== true}>
+          <Show when={counted() && !ended() && !isGuest() && voteSpot.latest === 'grant'}>
             <p class="poll-note muted">
-              Voting keeps your vote private with Umbrae. <A href="/settings/zenith">Turn on Umbrae</A> to vote.
+              Your vote is kept private in your account’s spaces. <A href="/settings/zenith">Turn on Umbrae</A> to give Zenith Social permission, then vote.
             </p>
+          </Show>
+          <Show when={counted() && !ended() && !isGuest() && voteSpot.latest === 'public' && !publicPoll()}>
+            <p class="poll-note muted">You can vote on this poll once your account has spaces.</p>
+          </Show>
+          <Show when={counted() && !ended() && !isGuest() && voteSpot.latest === 'public' && publicPoll()}>
+            <p class="poll-note muted">Your account doesn’t have spaces yet, so your vote will be public: anyone can see what you chose. Once it has spaces, Zenith Social moves your votes there.</p>
           </Show>
         </div>
       )}

@@ -180,6 +180,8 @@ export function startUmbrae({did, pdsClient, onLanded}: {did: string; pdsClient:
     /* Your Umbrae bookmarks and follows (Following reads the follows' public posts in). */
     void loadHiddenBookmarks(pdsClient, did)
     void loadHiddenFollows(pdsClient, did)
+    /* Poll votes made in public before this account had spaces, moved into its only-me space. */
+    void import('./polls').then((m) => m.movePublicVotes(pdsClient as never, did)).catch(() => {})
     /* A Private account's own likes and reposts, which only its space has. */
     void import('./private-reading').then((m) => m.loadOwnInside()).catch(() => {})
     /* Hidden blocks: applied in your own views, and the block space kept in sync with prism, which enforces them (v0.10.4). */
