@@ -23,7 +23,7 @@ import {type TreeRails, treeRails} from '../lib/thread-tree'
 import {composer, localRepliesTo, READ_AGAIN_AFTER_SEND_MS} from '../state/reply'
 import {forgetThread, heldLensAnswer, lateBranches, threadsReread, loadLensThread, loadOtherReplies, loadThread, threadParams, threadReadKey, type ThreadAnswer, type ThreadItem} from '../state/threads'
 import type {PostView} from '../types'
-import {LayerSettled, useScrollRoot} from '../state/scroll-root'
+import {LayerSettled, useColumnRefresher, useScrollRoot} from '../state/scroll-root'
 import {setScreenTitle} from '../state/titles'
 import {accountLabel} from '../state/handles'
 import {handlesIn, replyPlace} from '../lib/reply-place'
@@ -341,6 +341,16 @@ export function Thread(props: {uri?: string}) {
   }
   const timer = setInterval(() => void refresh(), REFRESH_MS)
   onCleanup(() => clearInterval(timer))
+  /* The column's refresh button: read the thread again now. */
+  const [refreshBusy, setRefreshBusy] = createSignal(false)
+  useColumnRefresher({
+    run: () => {
+      if (refreshBusy()) return
+      setRefreshBusy(true)
+      void refresh(true).finally(() => setRefreshBusy(false))
+    },
+    busy: refreshBusy,
+  })
   /* Read again at once when the labelers change (their labels come with the posts). */
   createEffect(on(threadsReread, () => void refresh(true), {defer: true}))
     /* Umbrae replies that came after the ordinary thread was shown (a lens answer brings its own). */

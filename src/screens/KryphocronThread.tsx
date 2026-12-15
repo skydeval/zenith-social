@@ -19,7 +19,7 @@ import {tidTime} from '../lib/tid'
 import {displayName, isHidden} from '../lib/paths'
 import {authorAndKey, composer, localRepliesTo, localReplyUris, READ_AGAIN_AFTER_SEND_MS, sentRecently, sentReply} from '../state/reply'
 import type {PostView} from '../types'
-import {useScrollRoot} from '../state/scroll-root'
+import {useColumnRefresher, useScrollRoot} from '../state/scroll-root'
 import {handlesIn, replyPlace} from '../lib/reply-place'
 import {setScreenTitle} from '../state/titles'
 import {fetchHiddenThread, fetchKryphocronThread, lateBranches, threadsReread, loadHiddenThread, loadKryphocronThread, rememberHiddenThread, rememberKryphocronThread} from '../state/threads'
@@ -188,6 +188,16 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
   })
   const timer = setInterval(() => void refresh(), REFRESH_MS)
   onCleanup(() => clearInterval(timer))
+  /* The column's refresh button: read the thread again now. */
+  const [refreshBusy, setRefreshBusy] = createSignal(false)
+  useColumnRefresher({
+    run: () => {
+      if (refreshBusy()) return
+      setRefreshBusy(true)
+      void refresh().finally(() => setRefreshBusy(false))
+    },
+    busy: refreshBusy,
+  })
   /* Read again at once when the labelers change (their labels come with the posts). */
   createEffect(on(threadsReread, () => void refresh(), {defer: true}))
     /* Umbrae replies that came after the thread was shown. */

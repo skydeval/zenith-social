@@ -28,14 +28,19 @@ export const ColumnRefresh = createContext<Setter<Refresher | undefined>>()
 
 /**
  * Makes `r` the column's refresh button until the calling component goes;
- * then clears it, unless another feed has registered since (a profile's tabs
- * swap feeds: the old one's going must not take the new one's button).
+ * then gives back the one it took over (a thread opened over a feed hands the
+ * feed's back), unless another has registered since (a profile's tabs swap
+ * feeds: the old one's going must not take the new one's button).
  */
 export function useColumnRefresher(r: Refresher) {
   const register = useContext(ColumnRefresh)
   if (!register) return
-  register(() => r)
-  onCleanup(() => register((cur) => (cur === r ? undefined : cur)))
+  let before: Refresher | undefined
+  register((cur) => {
+    before = cur
+    return r
+  })
+  onCleanup(() => register((cur) => (cur === r ? before : cur)))
 }
 
 /*
