@@ -5,6 +5,14 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.54] - 2026-12-15
+
+### Added
+
+- Poll notifications: when your poll gets votes, when a poll you made or
+  voted on is ending within the hour, and when it has ended. Votes are
+  never shown with who cast them.
+
 ## [0.3.53] - 2026-12-15
 
 ### Added
