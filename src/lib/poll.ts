@@ -8,7 +8,7 @@
  */
 
 /** Polls in this build (the composer’s button and the poll cards). */
-export const POLLS_ON = false
+export const POLLS_ON = true
 
 export const POLL_COLLECTION = 'app.nearhorizon.poll'
 export const VOTE_COLLECTION = 'app.nearhorizon.poll.vote'
