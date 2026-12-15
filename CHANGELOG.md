@@ -5,6 +5,15 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.46] - 2026-12-14
+
+### Changed
+
+- Toasts are quick and have no close button. "Your post was sent" with
+  View shows for two seconds, and errors for one. Confirmations of
+  things you can already see, like blocking someone or copying a link,
+  no longer show a toast at all (screen readers still hear them).
+
 ## [0.3.45] - 2026-12-14
 
 ### Changed
