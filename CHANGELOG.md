@@ -5,6 +5,19 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.52] - 2026-12-15
+
+### Added
+
+- A link to a post with a poll shows the poll in its preview in Discord
+  and other chat apps: the results when everyone can see them, otherwise
+  the choices and when the results show.
+
+### Fixed
+
+- In a thread, the first post's poll and picture layout sit under the
+  first post, instead of after the whole thread.
+
 ## [0.3.51] - 2026-12-15
 
 ### Added
