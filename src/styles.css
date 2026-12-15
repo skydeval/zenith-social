@@ -1198,6 +1198,9 @@ a.tag:hover { text-decoration: underline; }
 .cmp-poll { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; display: grid; gap: 8px; min-width: 0; }
 .cmp-poll legend { padding: 0 4px; font-weight: 600; }
 .cmp-poll-row { display: flex; gap: 8px; align-items: center; }
+.cmp-poll-choices { display: grid; gap: 8px; }
+.cmp-poll .form-label { margin: 0; }
+.cmp-poll .cmp-poll-choices-label { margin-top: 6px; }
 .cmp-poll-row .input { flex: 1; min-width: 0; }
 .cmp-poll-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .cmp-poll-len { display: inline-flex; gap: 6px; align-items: center; font-size: calc(0.875rem * var(--fs)); }

@@ -2417,7 +2417,26 @@ function PollFields(props: {poll: PollDraft; idBase: string; onChange: (f: (cur:
   return (
     <fieldset class="cmp-poll">
       <legend>Poll</legend>
+      {/* The question, as editing the poll offers it. */}
+      <label class="form-label" for={`${props.idBase}-q`}>
+        Question (optional)
+      </label>
+      <input
+        id={`${props.idBase}-q`}
+        class="input"
+        type="text"
+        maxLength={600}
+        value={props.poll.question ?? ''}
+        onInput={(e) => {
+          const v = e.currentTarget.value
+          props.onChange((cur) => (cur ? {...cur, question: v} : cur))
+        }}
+      />
+      <p class="form-label cmp-poll-choices-label" id={`${props.idBase}-choices`}>
+        Choices
+      </p>
       {/* Index, not For: each box stays the same element while its text changes (For would remake it on every letter). */}
+      <div class="cmp-poll-choices" role="group" aria-labelledby={`${props.idBase}-choices`}>
       <Index each={props.poll.options}>
         {(o, i) => (
           <div class="cmp-poll-row">
@@ -2452,6 +2471,7 @@ function PollFields(props: {poll: PollDraft; idBase: string; onChange: (f: (cur:
           </div>
         )}
       </Index>
+      </div>
       <div class="cmp-poll-foot">
         <Show when={props.poll.options.length < MAX_OPTIONS}>
           <button
@@ -2489,7 +2509,7 @@ function PollFields(props: {poll: PollDraft; idBase: string; onChange: (f: (cur:
         </label>
       </div>
       <p class="cmp-poll-note muted">
-        Votes are private: only the totals are ever shown.
+        The poll shows only the totals. Votes are private for voters with spaces; without them, a vote is public.
         {' '}
         {(props.poll.resultVisibility ?? 'afterVote') === 'afterVote'
           ? 'People see them once they’ve voted, and everyone when it ends.'
