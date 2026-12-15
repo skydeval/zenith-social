@@ -5,21 +5,15 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.3.49] - 2026-12-15
-
-### Changed
-
-- Polls are switched off again for now.
-
-## [0.3.48] - 2026-12-15
+## [0.3.50] - 2026-12-15
 
 ### Added
 
-- Polls are back, and every account can vote now. With spaces, your vote
-  is kept private in your account's spaces, as before. Without spaces, it
-  goes in your account for anyone to see, and the poll says so before you
-  vote; once your account gets spaces, Zenith Social moves those votes
-  there. Polls in kryphocron and Umbrae posts still need spaces to vote.
+- Every account can vote on polls. With spaces, your vote is kept
+  private in your account's spaces. Without spaces, it goes in your
+  account for anyone to see, and the poll says so before you vote; once
+  your account gets spaces, Zenith Social moves those votes there. Polls
+  in kryphocron and Umbrae posts need spaces to vote.
 
 ## [0.3.47] - 2026-12-14
 
@@ -44,14 +38,6 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 - A link preview for a suspended account's post or profile now just says
   who suspended the account.
-
-## [0.3.44] - 2026-12-14
-
-### Changed
-
-- Polls are switched off for now, while voting is reworked so every
-  account can vote. The poll button is gone from the composer and polls
-  don't show on posts until they're back.
 
 ## [0.3.43] - 2026-12-14
 
