@@ -9,6 +9,7 @@ import {serverNow} from '../lib/server-clock'
 import type {PostView, ProfileBasic} from '../types'
 import type {Bridge} from './bridge'
 import {markPrivateSeen, privateNotificationsPage, privateUnreadCount} from './private-reading'
+import {listPollNotifications, markPollNotificationsSeen, type PollNote, pollRows, pollUnreadCount} from './poll-notifications'
 import {umbraeReadable} from './umbrae'
 
 /*
@@ -41,6 +42,8 @@ export type NotificationView = {
   /** A `communityInvite`: the community, and the invitation as it stands now. */
   community?: {app: string; key: string; name?: string}
   invitation?: {role?: 'reader' | 'writer'; state: 'pending' | 'joined' | 'declined' | 'withdrawn'; updatedAt?: string}
+  /** pollVote, pollEnding, pollEnded: the poll (no one is ever named). */
+  poll?: PollNote
 }
 
 type InviteItem = {
@@ -124,13 +127,14 @@ export async function fetchNotificationsPage(
     /* Umbrae's, and your Private account's when you have one: one cursor carries both places. */
     const at = readBoth(cursor)
     const [page, own] = await Promise.all([
-      at.h === null ? undefined : (fetchHiddenNotificationsPage({cursor: at.h, viewerDid, requestedAt}) as unknown as Promise<NotificationsPage & {invites?: InviteItem[]}>),
+      at.h === null ? undefined : (fetchHiddenNotificationsPage({cursor: at.h, viewerDid, requestedAt}) as unknown as Promise<NotificationsPage & {invites?: InviteItem[]; polls?: unknown[]}>),
       at.p === null ? undefined : privateNotificationsPage(at.p, undefined).catch(() => undefined),
     ])
     const seenAt = page?.seenAt
     const mine = own?.notifications ?? []
     const invites = (page?.invites ?? []).map(inviteView)
-    const notifications = [...(page?.notifications ?? []), ...invites, ...(mine as unknown as NotificationView[])].sort((a, b) => b.indexedAt.localeCompare(a.indexedAt))
+    const polls = pollRows(page?.polls) as NotificationView[]
+    const notifications = [...(page?.notifications ?? []), ...invites, ...polls, ...(mine as unknown as NotificationView[])].sort((a, b) => b.indexedAt.localeCompare(a.indexedAt))
     const next = {h: page ? (page.cursor ?? null) : null, p: own ? (own.cursor ?? null) : null}
     return {
       notifications,
@@ -143,10 +147,49 @@ export async function fetchNotificationsPage(
     const source = bridge.source()
     if (!source) return {notifications: [], requestedAt}
     const tab = filter === 'replies' || filter === 'activity' ? filter : 'all'
-    const page = (await fetchPrivateNotificationsPage({source, tab, cursor, viewerDid, requestedAt})) as unknown as NotificationsPage
+    const {polls, ...rest} = (await fetchPrivateNotificationsPage({source, tab, cursor, viewerDid, requestedAt})) as unknown as NotificationsPage & {polls?: unknown[]}
+    const page = polls?.length ? {...rest, notifications: [...rest.notifications, ...(pollRows(polls) as NotificationView[])].sort((a, b) => b.indexedAt.localeCompare(a.indexedAt))} : rest
     /* Likes: the All list's likes (the kryphocron list has no likes tab of its own). */
     return filter === 'likes' ? {...page, notifications: page.notifications.filter((n) => LIKE_TYPES.has(n.type))} : page
   }
+  /* All also carries public polls' notifications, from prism: one cursor holds both places (null once one is done). */
+  const both = filter === 'all' ? readPolls(cursor) : undefined
+  const listAt = both ? both.f : cursor
+  if (both && both.f === null) {
+    const polls = both.p === null ? undefined : await listPollNotifications(bridge.clients.prismClient, both.p).catch(() => undefined)
+    return {
+      notifications: (polls?.rows ?? []) as NotificationView[],
+      requestedAt,
+      ...(polls?.cursor ? {cursor: `polls:${JSON.stringify({f: null, p: polls.cursor})}`} : {}),
+    }
+  }
+  const [page, polls] = await Promise.all([
+    fetchPublicPage(bridge, filter, listAt, viewerDid, requestedAt),
+    both && both.p !== null ? listPollNotifications(bridge.clients.prismClient, both.p).catch(() => undefined) : undefined,
+  ])
+  if (!both) return page
+  const next = {f: page.cursor ?? null, p: polls ? (polls.cursor ?? null) : null}
+  return {
+    ...page,
+    notifications: [...page.notifications, ...((polls?.rows ?? []) as NotificationView[])].sort((a, b) => b.indexedAt.localeCompare(a.indexedAt)),
+    cursor: next.f !== null || next.p !== null ? `polls:${JSON.stringify(next)}` : undefined,
+  }
+}
+
+/** The All tab's cursor: the public list's place and the poll notifications' (null once one is done). */
+function readPolls(cursor: string | undefined): {f?: string | null; p?: string | null} {
+  if (!cursor) return {}
+  if (!cursor.startsWith('polls:')) return {f: cursor, p: null}
+  try {
+    const v = JSON.parse(cursor.slice(6)) as {f?: string | null; p?: string | null}
+    return {f: v.f ?? null, p: v.p ?? null}
+  } catch {
+    return {f: null, p: null}
+  }
+}
+
+async function fetchPublicPage(bridge: Bridge, filter: NotificationsFilter, cursor: string | null | undefined, viewerDid: string, requestedAt: number): Promise<NotificationsPage> {
+  cursor = cursor ?? undefined
   const page = await fetchFallbackPage({
     client: bridge.clients.appviewClient,
     /* Likes are All, asked for by their reasons alone. */
@@ -176,6 +219,7 @@ export async function markSeen(bridge: Bridge, mode: NotificationsMode, requeste
     return markPrivateNotificationsSeen(queryClient as never, {prism: prismClient, did, requestedAt})
   }
   try {
+    void markPollNotificationsSeen(prismClient, new Date(requestedAt).toISOString()).catch(() => {})
     await appviewClient.call(app.bsky.notification.updateSeen, {seenAt: new Date(requestedAt).toISOString()} as never)
     return true
   } catch {
@@ -186,8 +230,8 @@ export async function markSeen(bridge: Bridge, mode: NotificationsMode, requeste
 
 /** Unread counts for the nav badge: public from the AppView, kryphocron-only and Umbrae from prism. `hiddenAtLeast`: the Umbrae count is a floor. */
 export async function unreadCounts(bridge: Bridge): Promise<{public: number; kryphocron: number; hidden: number; hiddenAtLeast?: boolean}> {
-  const {appviewClient, pdsClient} = bridge.clients
-  const [pub, kryph, hidden, own] = await Promise.all([
+  const {appviewClient, pdsClient, prismClient} = bridge.clients
+  const [pub, kryph, hidden, own, polls] = await Promise.all([
     appviewClient
       .call(app.bsky.notification.getUnreadCount, {})
       .then((r) => (r as {count: number}).count)
@@ -199,6 +243,7 @@ export async function unreadCounts(bridge: Bridge): Promise<{public: number; kry
       : Promise.resolve(0),
     umbraeReadable() ? getHiddenUnreadCount(pdsClient).catch(() => 0) : Promise.resolve(0),
     umbraeReadable() ? privateUnreadCount() : Promise.resolve({count: 0, atLeast: false}),
+    pollUnreadCount(prismClient).catch(() => 0),
   ])
-  return {public: pub, kryphocron: kryph, hidden: hidden + own.count, ...(own.atLeast ? {hiddenAtLeast: true} : {})}
+  return {public: pub + polls, kryphocron: kryph, hidden: hidden + own.count, ...(own.atLeast ? {hiddenAtLeast: true} : {})}
 }

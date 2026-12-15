@@ -236,9 +236,13 @@ export type CommunityInviteNotification = {
 export type HiddenNotificationsPage = {
   notifications: HiddenNotification[]
   invites: CommunityInviteNotification[]
+  /** Poll notifications (poll-vote, poll-ending, poll-ended), as prism served them: no author, by design. */
+  polls: Record<string, unknown>[]
   cursor?: string
   seenAt?: string
 }
+
+const POLL_REASONS = new Set(['poll-vote', 'poll-ending', 'poll-ended'])
 
 const INVITE_STATES = new Set(['pending', 'joined', 'declined', 'withdrawn'])
 
@@ -284,7 +288,13 @@ export async function listHiddenNotifications(
         each =>
           !!each &&
           typeof each.uri === 'string' &&
-          typeof each.author?.did === 'string',
+          typeof each.author?.did === 'string' &&
+          !POLL_REASONS.has(each.reason),
+      )
+    : []
+  const polls = Array.isArray(page.notifications)
+    ? (page.notifications as Array<Record<string, unknown> | null>).flatMap(each =>
+        each && POLL_REASONS.has(each.reason as string) ? [each] : [],
       )
     : []
   const invites = Array.isArray(page.notifications)
@@ -293,6 +303,7 @@ export async function listHiddenNotifications(
   return {
     notifications,
     invites,
+    polls,
     ...(page.cursor ? {cursor: page.cursor} : {}),
     ...(page.seenAt ? {seenAt: page.seenAt} : {}),
   }

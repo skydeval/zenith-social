@@ -800,6 +800,8 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .notif-list .unread { box-shadow: inset 3px 0 0 var(--accent); }
 .notif-avatars { display: flex; gap: 4px; flex-wrap: wrap; }
 .notif-line { margin: 0; overflow-wrap: anywhere; }
+.notif-icon { color: var(--accent); }
+.notif-icon svg { width: 22px; height: 22px; }
 .notif-who { color: var(--fg); font-weight: 600; }
 /* The post it was about, with its own line breaks and spacing kept. */
 .notif-subject:hover { text-decoration: none; color: var(--fg); }

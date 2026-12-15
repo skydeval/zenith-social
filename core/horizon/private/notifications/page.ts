@@ -65,6 +65,11 @@ import {app} from '#/lexicons'
 export type PrivateNotificationsPage = LoadedGroupedNotificationsPage & {
   /** When the page's fetch completed (the load gate's stamp, 4.1). */
   fetchedAt?: number
+  /**
+   * Poll notifications (poll-vote, poll-ending, poll-ended) as prism served
+   * them: the stock grouping has no kind for them, so they go beside the page.
+   */
+  polls?: Record<string, unknown>[]
 } & PrivateDegradedFlags
 
 /**
@@ -125,6 +130,13 @@ export function toNotification(
 }
 
 type PostView = app.bsky.feed.defs.PostView
+
+/** prism's poll reasons: kept out of the stock grouping, which would drop them. */
+const POLL_REASONS = new Set(['poll-vote', 'poll-ending', 'poll-ended'])
+
+type ListedItem =
+  | {notification: Notification}
+  | {poll: Record<string, unknown>}
 
 /** What the page's reads said about the private side (6.7). */
 type PageRead = {answers: AnswerContext[]; incomplete: boolean}
@@ -219,7 +231,7 @@ export async function fetchPrivateNotificationsPage({
   const read: PageRead = {answers: [], incomplete: false}
   // prism directly when a token can be had (direct.ts)
   const prism = await privateReadClient(source, PRIVATE_LIST_NOTIFICATIONS_LXM)
-  const loaded = await fetchUntilItems<Notification>(async next => {
+  const listed = await fetchUntilItems<ListedItem>(async next => {
     const {body: page, answer} = await listPrivateNotificationsAnswered(
       prism,
       {
@@ -231,12 +243,20 @@ export async function fetchPrivateNotificationsPage({
     read.answers.push(answer)
     seenAt ??= page.seenAt
     return {
-      items: page.notifications
-        .map(toNotification)
-        .filter((n): n is Notification => !!n),
+      items: page.notifications.flatMap((item): ListedItem[] => {
+        const raw = item as Record<string, unknown>
+        if (POLL_REASONS.has(raw.reason as string)) return [{poll: raw}]
+        const n = toNotification(raw)
+        return n ? [{notification: n}] : []
+      }),
       cursor: page.cursor,
     }
   }, cursor)
+  const loaded = {
+    cursor: listed.cursor,
+    items: listed.items.flatMap(i => ('notification' in i ? [i.notification] : [])),
+  }
+  const polls = listed.items.flatMap(i => ('poll' in i ? [i.poll] : []))
 
   const profiles = await fetchPublicAuthors(
     source.appview,
@@ -261,6 +281,7 @@ export async function fetchPrivateNotificationsPage({
   return {
     ...page,
     fetchedAt: fetchStamp(),
+    ...(polls.length ? {polls} : {}),
     ...degradedFlags(read.answers, read.incomplete),
   }
 }

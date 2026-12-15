@@ -98,7 +98,13 @@ export async function fetchHiddenNotificationsPage({
   cursor: string | undefined
   viewerDid: string | undefined
   requestedAt: number
-}): Promise<LoadedGroupedNotificationsPage & {invites: Array<CommunityInviteNotification & {profile?: ProfileViewBasic}>}> {
+}): Promise<
+  LoadedGroupedNotificationsPage & {
+    invites: Array<CommunityInviteNotification & {profile?: ProfileViewBasic}>
+    /** Poll notifications, beside the page (the stock grouping has no kind for them). */
+    polls: Record<string, unknown>[]
+  }
+> {
   const clients = requireCurrentClients()
   const page = await listHiddenNotifications(clients.pdsClient, {
     ...(cursor ? {cursor} : {}),
@@ -126,5 +132,5 @@ export async function fetchHiddenNotificationsPage({
     viewerDid,
     requestedAt,
   })
-  return {...grouped, invites}
+  return {...grouped, invites, polls: page.polls}
 }

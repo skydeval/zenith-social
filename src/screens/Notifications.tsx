@@ -2,7 +2,7 @@ import {A} from '@solidjs/router'
 import {createEffect, createSignal, For, Match, on, onCleanup, onMount, Show, Switch} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
-import {BellIcon} from '../components/Icons'
+import {BellIcon, PollIcon} from '../components/Icons'
 import {KeyedFor} from '../components/KeyedFor'
 import {VirtualRow} from '../components/VirtualRow'
 import {PostCard} from '../components/PostCard'
@@ -19,6 +19,7 @@ import {
   type NotificationsPage,
   PUBLIC_FILTERS,
 } from '../horizon/notifications'
+import {pollRowText} from '../horizon/poll-notifications'
 import {displayName, postPath, profilePath} from '../lib/paths'
 import {umbraeWalled} from '../lib/moderation'
 import {shareList} from '../lib/keep-same'
@@ -169,6 +170,52 @@ function GroupRow(props: {n: NotificationView}) {
 }
 
 /*
+ * A poll notification: a vote on your poll, a poll ending within the hour,
+ * or one that has ended. Quiet by design: no one is named, not even how many
+ * voted. Below it, the poll's question (or, without one, the post's text,
+ * looked up for a public post), opening the post when prism knows it.
+ */
+function PollNoteRow(props: {n: NotificationView}) {
+  const {bridge} = useApp()
+  const poll = () => props.n.poll!
+  const line = () => pollRowText(props.n.type as 'pollVote' | 'pollEnding' | 'pollEnded', poll().isCreator)
+  const [text, setText] = createSignal<string>()
+  createEffect(() => {
+    const uri = poll().postUri
+    if (poll().question || !uri) return
+    void lookupPost(bridge, uri).then((p) => setText(p?.record.text?.split('\n').find((l) => l.trim())?.trim()), () => {})
+  })
+  const subject = () => poll().question ?? text() ?? (poll().isCreator ? 'Your poll' : 'The poll')
+  /* The row's id has spaces and an address in it: not fit for an id as it is. */
+  const sid = () => `ns-poll-${props.n.id.replace(/[^a-zA-Z0-9]+/g, '-')}`
+  return (
+    <article class="notif" classList={{unread: !props.n.isRead}} aria-label={`${props.n.isRead ? '' : 'Unread: '}${line()}`}>
+      <div class="notif-avatars notif-icon" aria-hidden="true">
+        <PollIcon />
+      </div>
+      <p class="notif-line">
+        {line()}
+        <span class="dot" aria-hidden="true">
+          {' '}
+          ·{' '}
+        </span>
+        <time class="muted" datetime={props.n.indexedAt}>
+          {ago(props.n.indexedAt, now())}
+          <span class="sr">, {fullDate(props.n.indexedAt)}</span>
+        </time>
+      </p>
+      <Show when={poll().postUri} fallback={<p class="notif-subject notif-subject-text">{subject()}</p>}>
+        {(uri) => (
+          <A href={postPath(uri())} class="notif-subject" id={sid()} aria-label="Open post" aria-describedby={sid()}>
+            <span class="notif-subject-text">{subject()}</span>
+          </A>
+        )}
+      </Show>
+    </article>
+  )
+}
+
+/*
  * A post in a notification. If it's itself a reply, whatever the
  * notification is (a reply, a mention, a quote, a post alert), it says what
  * it answers: the notification may bring that post (`parent`); otherwise the
@@ -296,6 +343,9 @@ function Row(props: {n: NotificationView; arrived?: boolean; root: () => Element
       <Switch fallback={<GroupRow n={props.n} />}>
         <Match when={props.n.type === 'communityInvite' && props.n.community}>
           <InviteRow n={props.n} />
+        </Match>
+        <Match when={props.n.poll}>
+          <PollNoteRow n={props.n} />
         </Match>
         <Match when={['reply', 'quote', 'mention'].includes(props.n.type) && props.n.post}>
           {(p) => (
