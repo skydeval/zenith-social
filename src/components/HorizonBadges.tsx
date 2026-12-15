@@ -94,19 +94,28 @@ export function BadgeIcon(props: {light: BadgeDesign; dark: BadgeDesign; size: n
 
 type Named = {did: string; handle: string; displayName?: string}
 
+/** Horizon's own verification, like Bluesky's check: a plain mark, named, never a button. */
+const verifiedLabel = (shown: ShownBadge) => (shown.badge.isDefault ? 'Verified by Horizon' : undefined)
+
 /**
  * The badges, each named "<name> badge" with its meaning as its
  * description. `interactive`: each is a button that opens what the badge
- * means and who gave it (left out where the name is itself a link).
+ * means and who gave it (left out where the name is itself a link), apart
+ * from Horizon's verification, which only says "Verified by Horizon".
  */
 export function HorizonBadges(props: {badges: ShownBadge[]; profile: Named; interactive?: boolean}) {
   return (
     <For each={props.badges}>
       {(shown) => (
         <Show
-          when={props.interactive}
+          when={props.interactive && !shown.badge.isDefault}
           fallback={
-            <span class="badge-horizon" role="img" aria-label={`${shown.badge.name} badge`} title={shown.badge.description || shown.badge.name}>
+            <span
+              class="badge-horizon"
+              role="img"
+              aria-label={verifiedLabel(shown) ?? `${shown.badge.name} badge`}
+              title={verifiedLabel(shown) ?? (shown.badge.description || shown.badge.name)}
+            >
               <BadgeIcon light={shown.badge.design} dark={shown.badge.dark} size={16} />
             </span>
           }
