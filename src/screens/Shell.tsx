@@ -20,7 +20,7 @@ import {Lightbox} from '../components/Lightbox'
 import {LabelInfoHost} from '../components/LabelInfo'
 /* Its own chunk (the posting path): the feed paints without waiting for it. */
 import {composer, draftKey, openComposer} from '../state/reply'
-import {BellIcon, ChatIcon, CheckIcon, CloseIcon, GearIcon, ShieldIcon, ZenithLogo, SearchIcon} from '../components/Icons'
+import {BellIcon, ChatIcon, CheckIcon, GearIcon, ShieldIcon, ZenithLogo, SearchIcon} from '../components/Icons'
 import {inboxUnreadTotal, startInboxPolling} from '../state/mod-inbox'
 import {startTeamWatch} from '../state/moderate'
 import {startRevealMode} from '../state/reveal-mode'
@@ -31,7 +31,7 @@ import {postPath, profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {loadDeck, openInDeck, openRoute} from '../state/deck'
 import {MusicDropHints, MusicStage, MusicStrip, MusicWindow, musicPlace} from '../components/MusicPlayer'
-import {clearInteractionError, holdToast, interactionError} from '../state/interactions'
+import {announcement, holdToast, interactionError} from '../state/interactions'
 import {clearPosted, holdPosted, posted} from '../state/posted'
 import {settings} from '../state/settings'
 import {askNotificationsRefresh, startUnreadPolling, unreadAtLeast, unreadCount, unreadLabel} from '../state/unread'
@@ -333,19 +333,15 @@ export function Shell(props: {children?: JSX.Element}) {
                   </button>
                 )}
               </Show>
-              <button type="button" class="btn toast-close" aria-label="Dismiss" onClick={clearPosted}>
-                <CloseIcon />
-              </button>
             </div>
           )}
         </Show>
+        {/* What screen readers hear: confirmations (never shown) and errors (shown only for a second). */}
+        <span class="sr">{announcement()}</span>
         <Show when={interactionError()}>
           {(msg) => (
-            <div class="toast" onMouseEnter={() => holdToast(true)} onMouseLeave={() => holdToast(false)} onFocusIn={() => holdToast(true)} onFocusOut={() => holdToast(false)}>
+            <div class="toast" aria-hidden="true" onMouseEnter={() => holdToast(true)} onMouseLeave={() => holdToast(false)} onFocusIn={() => holdToast(true)} onFocusOut={() => holdToast(false)}>
               <span>{msg()}</span>
-              <button type="button" class="btn" onClick={clearInteractionError}>
-                Dismiss
-              </button>
             </div>
           )}
         </Show>

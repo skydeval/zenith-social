@@ -53,7 +53,7 @@ export function toggleSubscribe(did: string): void {
   const on = !isSubscribed(did)
   const count = accountPrefs()?.moderationPrefs?.labelers?.length ?? 0
   if (on && count >= MAX_LABELERS) {
-    showMessage('You can only subscribe to twenty labelers, and you’ve reached your limit of twenty.')
+    showError('You can only subscribe to twenty labelers, and you’ve reached your limit of twenty.')
     return
   }
   void changeAccountPrefs(

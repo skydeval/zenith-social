@@ -44,7 +44,8 @@ type PostOverrides = Partial<Record<Kind, Override>>
 const state = createRoot(() => {
   const [overrides, setOverrides] = createStore<Record<string, PostOverrides>>({})
   const [error, setError] = createSignal<string>()
-  return {overrides, setOverrides, error, setError}
+  const [said, setSaid] = createSignal<string>()
+  return {overrides, setOverrides, error, setError, said, setSaid}
 })
 
 export const interactionError = state.error
@@ -52,12 +53,14 @@ export const clearInteractionError = () => state.setError(undefined)
 
 /*
  * Messages in the shared message area (toasts from the core code land here too).
- * Every message clears itself, never while the pointer or focus is on it;
- * errors stay twice as long, so they're harder to miss.
+ * Every message clears itself after a second, never while the pointer or
+ * focus is on it. Screen readers' copy of a confirmation is kept longer, as
+ * nothing shows it.
  */
 let clearTimer: ReturnType<typeof setTimeout> | undefined
-const TOAST_MS = 6_000
-const ERROR_MS = 12_000
+const TOAST_MS = 1_000
+const ERROR_MS = 1_000
+const SAID_MS = 6_000
 let held = false
 let sticky = false
 
@@ -68,18 +71,32 @@ function arm() {
   clearTimer = setTimeout(() => state.setError(undefined), sticky ? ERROR_MS : TOAST_MS)
 }
 
-/** Show a message; it clears itself after a few seconds. */
+/**
+ * A confirmation of something you can already see happened (copied, saved,
+ * hidden): no toast, only read out to screen readers, which may not show
+ * the change. Toasts are for what you can act on (View) and for errors.
+ */
+export const announcement = state.said
+let saidTimer: ReturnType<typeof setTimeout> | undefined
 export function showMessage(text: string) {
-  sticky = false
-  state.setError(text)
-  arm()
+  say(text)
 }
 
-/** Show an error; it clears itself, more slowly than a message. */
+function say(text: string) {
+  /* Cleared first, so saying the same thing twice is read out twice. */
+  state.setSaid(undefined)
+  queueMicrotask(() => state.setSaid(text))
+  if (saidTimer) clearTimeout(saidTimer)
+  saidTimer = setTimeout(() => state.setSaid(undefined), SAID_MS)
+}
+
+/** Show an error for a second (longer while the pointer or focus is on it). */
 export function showError(text: string) {
   sticky = true
   state.setError(text)
   arm()
+  /* The toast is gone in a second; screen readers get the longer-lasting copy. */
+  say(text)
 }
 
 /** The pointer or focus is on the message (true) or has left it (false): the timer waits meanwhile. */

@@ -114,7 +114,7 @@ export function ProfileActions(props: {profile: ProfileDetailed; bellOnly?: bool
               () => {
                 setPublicOn(before)
                 setKryphOn(beforeK)
-                showMessage('Could not save changes')
+                showError('Could not save changes')
               },
             )
           }}

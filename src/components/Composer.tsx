@@ -289,7 +289,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     return `Posting as ${who}${names.length && asOther() ? ` from @${postingHandle()}` : ''}. ${systemRows().length ? 'Choose an account or members' : 'Choose members'}`
   }
   const choosePosting = (did: string) => {
-    if (did !== bridge.clients.did && postingState().hasVideo) return showMessage(`A video was added as @${bridge.clients.handle}. Remove it to post from another account.`)
+    if (did !== bridge.clients.did && postingState().hasVideo) return showError(`A video was added as @${bridge.clients.handle}. Remove it to post from another account.`)
     void import('#/horizon/posting-as/gates').then((g) => g.choosePostingAccount(did))
   }
   /* An account that needs a sign-in here: its sign-in opens over the composer. */
@@ -333,7 +333,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
               checked: chosenMembers().includes(m.rkey),
               keepOpen: true,
               onSelect: () => {
-                if (!toggleMember(m.rkey) && !chosenMembers().includes(m.rkey)) showMessage('Up to 20 members on a post.')
+                if (!toggleMember(m.rkey) && !chosenMembers().includes(m.rkey)) showError('Up to 20 members on a post.')
               },
             })),
           ] as MenuItem[])
