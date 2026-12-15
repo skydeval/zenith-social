@@ -5,6 +5,13 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.55] - 2026-12-15
+
+### Fixed
+
+- An account verified by both Bluesky and Horizon shows both badges,
+  instead of only Horizon's.
+
 ## [0.3.54] - 2026-12-15
 
 ### Added
