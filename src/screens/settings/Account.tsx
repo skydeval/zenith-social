@@ -22,6 +22,20 @@ import {saveBlob} from '../../lib/save-blob'
  */
 type Flow = 'verify' | 'email' | 'password' | 'handle' | 'birthday' | 'export' | 'deactivate' | 'delete' | undefined
 
+/**
+ * The password calls, sent without the sign-in: neither needs it (the code
+ * proves the account), and Bluesky's servers hand them on to bsky.social,
+ * which refuses a DPoP-signed request ("DPoP requests cannot be proxied").
+ */
+async function passwordCall(pdsUrl: string | undefined, nsid: string, body: Record<string, unknown>): Promise<void> {
+  if (!pdsUrl) throw new Error('Couldn’t find your account’s server.')
+  const res = await fetch(`${pdsUrl.replace(/\/$/, '')}/xrpc/${nsid}`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)})
+  if (res.ok) return
+  const err = (await res.json().catch(() => ({}))) as {error?: string; message?: string}
+  if (err.error === 'ExpiredToken' || err.error === 'InvalidToken') throw new Error('That code is wrong or has expired. Ask for a new one.')
+  throw new Error(err.message || err.error || `Something went wrong (${res.status}).`)
+}
+
 export function AccountSettings() {
   const {bridge, signOut} = useApp()
   const pds = bridge.clients.pdsClient
@@ -237,7 +251,7 @@ export function AccountSettings() {
               onCancel={close}
               onSubmit={async () => {
                 if (!email()) throw new Error('Your account has no email to send a code to.')
-                await pds.call(com.atproto.server.requestPasswordReset, {email: email()!})
+                await passwordCall(bridge.clients.pdsUrl, 'com.atproto.server.requestPasswordReset', {email: email()!})
                 setResetSent(true)
               }}
             >
@@ -250,7 +264,7 @@ export function AccountSettings() {
             onCancel={close}
             onSubmit={async () => {
               if (newPassword().length < 8) throw new Error('Password must be at least 8 characters long.')
-              await pds.call(com.atproto.server.resetPassword, {token: formatCode(code()), password: newPassword()})
+              await passwordCall(bridge.clients.pdsUrl, 'com.atproto.server.resetPassword', {token: formatCode(code()), password: newPassword()})
               done('Password changed')
             }}
           >
