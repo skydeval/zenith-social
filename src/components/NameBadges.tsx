@@ -16,8 +16,8 @@ const VERIFIER_CHECK =
 /*
  * The badges after a name: the verification check (a
  * verified account, or a trusted verifier) unless you hide badges in
- * Verification settings; Horizon's badges from prism, where its default
- * badge stands in for the check; and the automation badge for an account
+ * Verification settings; Horizon's badges from prism, beside the check
+ * (an account verified by both shows both); and the automation badge for an account
  * with the bot self-label. `interactive`: Horizon's badges open what they
  * mean and who gave them (where the name isn't itself a link).
  */
@@ -34,11 +34,10 @@ export function NameBadges(props: {profile: Badged; interactive?: boolean}) {
   const verified = () => verifier() || props.profile.verification?.verifiedStatus === 'valid'
   const hidden = () => !!accountPrefs()?.verificationPrefs?.hideBadges
   const horizon = () => shownBadges(props.profile.did)
-  const horizonDefault = () => horizon().some((b) => b.badge.isDefault)
   const bot = () => !!props.profile.labels?.some((l) => l.val === 'bot' && (!l.src || l.src === props.profile.did))
   return (
     <>
-      <Show when={verified() && !hidden() && !horizonDefault()}>
+      <Show when={verified() && !hidden()}>
         <span class="badge-verified" classList={{verifier: verifier()}} title={verifier() ? 'Trusted verifier' : 'Verified'}>
           {/* Bluesky's own badge, as designed: its blue with a white check, whatever the theme. */}
           <svg viewBox="0 0 24 24" aria-hidden="true">
