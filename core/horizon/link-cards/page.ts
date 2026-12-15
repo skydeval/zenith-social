@@ -6,6 +6,7 @@
  * this page. Relative imports only (see `status.ts`).
  */
 
+import {pollLines} from './poll'
 import {
   authorLine,
   blankCardText,
@@ -83,8 +84,11 @@ function postDescription(card: PostCard): string {
       `↳ replying to ${card.replyTo.includes('.') ? `@${card.replyTo}` : card.replyTo}`,
     )
   }
+  /* The poll gets its room first; the text is shortened to fit around it. */
+  const poll = card.poll ? pollLines(card.poll).join('\n') : ''
   if (card.contentWarning) lines.push(`⚠️ ${card.contentWarning}`)
-  else if (card.text) lines.push(card.text)
+  else if (card.text) lines.push(poll ? cut(card.text, Math.max(60, DESCRIPTION_MAX - poll.length - 40)) : card.text)
+  if (poll) lines.push(poll)
   if (card.quote) lines.push(`❝ ${card.quote.author}: ${card.quote.text}`)
   if (card.mediaNote) lines.push(card.mediaNote)
   const {replies, reposts, likes} = card.counts

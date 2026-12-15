@@ -16,6 +16,7 @@
  */
 
 import {CW_SELF_LABEL, MEDIA_SPOILER_FIELD} from '../media-spoilers/nsid'
+import {type CardPoll, pollLines} from './poll'
 
 /*
  * The spoiler facet features, as `spoilers/nsid.ts` names them. Copied, as
@@ -114,6 +115,8 @@ export type PostCard = {
   language?: string
   /** Who has suspended the account, when the post comes from prism's copy (`accountNote`). */
   accountNote?: string
+  /** Its poll (a public one only), as a signed-out reader sees it. */
+  poll?: CardPoll
 }
 
 /** The card for a post that can't be shown. */
@@ -520,6 +523,7 @@ export function statusContent(card: PostCard): string {
     ]
     parts.push(`<blockquote>${lines.join('<br>')}</blockquote>`)
   }
+  if (card.poll) parts.push(`<p>${pollLines(card.poll).map(escapeHtml).join('<br>')}</p>`)
   if (card.mediaNote) parts.push(`<p><i>${escapeHtml(card.mediaNote)}</i></p>`)
   const {replies, reposts, likes} = card.counts
   parts.push(`<p><b>💬 ${replies}   🔁 ${reposts}   ❤️ ${likes}</b></p>`)

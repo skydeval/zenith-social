@@ -1935,6 +1935,29 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                 <Show when={t().quote}>
                   {(q) => <ComposeQuote post={q()} />}
                 </Show>
+                {/* Everything that belongs to the first post sits under it, as each later post's does: its picture layout, then its poll. */}
+                {/* From 2 pictures, a grid (Gallery) or a carousel; past 4 it can only be a carousel. */}
+                <Show when={images().length >= 2}>
+                  <div class="cmp-pills">
+                    <label class="sr" for={`${uid}-compose-layout`}>
+                      Image layout
+                    </label>
+                    <select
+                      id={`${uid}-compose-layout`}
+                      class="cmp-pill pill-select"
+                      value={asCarousel() ? 'carousel' : 'gallery'}
+                      onChange={(e) => setCarousel(e.currentTarget.value === 'carousel')}
+                    >
+                      <option value="gallery" disabled={images().length > GRID_MAX_IMAGES}>
+                        {images().length > GRID_MAX_IMAGES ? `Gallery (up to ${GRID_MAX_IMAGES} images)` : 'Gallery'}
+                      </option>
+                      <option value="carousel">Carousel</option>
+                    </select>
+                  </div>
+                </Show>
+                <Show when={poll()}>
+                  {(pl) => <PollFields poll={pl()} idBase={`${uid}-poll`} onChange={setPoll} withPost={isHid() || isKryph()} />}
+                </Show>
                 <div class="cmp-tools-slot" id={`${uid}-tools-first`} />
                 {/* The first post's count sits under it, as each later post's does, so a single post and a thread look the same. */}
                 <div class="cmp-more-foot">
@@ -2053,28 +2076,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
                   <option value="graphic-media">Graphic media</option>
                 </select>
               </Show>
-              {/* From 2 pictures, a grid (Gallery) or a carousel; past 4 it can only be a carousel. */}
-              <Show when={images().length >= 2}>
-                <label class="sr" for={`${uid}-compose-layout`}>
-                  Image layout
-                </label>
-                <select
-                  id={`${uid}-compose-layout`}
-                  class="cmp-pill pill-select"
-                  value={asCarousel() ? 'carousel' : 'gallery'}
-                  onChange={(e) => setCarousel(e.currentTarget.value === 'carousel')}
-                >
-                  <option value="gallery" disabled={images().length > GRID_MAX_IMAGES}>
-                    {images().length > GRID_MAX_IMAGES ? `Gallery (up to ${GRID_MAX_IMAGES} images)` : 'Gallery'}
-                  </option>
-                  <option value="carousel">Carousel</option>
-                </select>
-              </Show>
             </div>
-            {/* The poll on the first post: its choices and how long it runs. The post's text is its question. */}
-            <Show when={poll()}>
-              {(pl) => <PollFields poll={pl()} idBase={`${uid}-poll`} onChange={setPoll} withPost={isHid() || isKryph()} />}
-            </Show>
             {/* GIFs open inside the composer, which grows for them and shrinks back after. */}
             <Show when={pickingGif()}>
               <GifPicker

@@ -20,6 +20,7 @@ import {
   type MissingProfileCard,
   type ProfileCard,
 } from './profile'
+import {cardPollUri, fetchPollCard} from './poll'
 import {buildPostCard, type Card} from './status'
 
 /** Bluesky's public AppView, as a signed-out bsky.app reads it. */
@@ -382,9 +383,11 @@ export async function loadPostCard({
     ),
     resolvePds(did, fetchImpl),
   ])
-  const [pronouns, accountNote] = await Promise.all([
+  const pollUri = cardPollUri((thread.body?.thread as {post?: {record?: unknown}} | undefined)?.post?.record)
+  const [pronouns, accountNote, poll] = await Promise.all([
     pds ? fetchPronouns(pds, did, fetchImpl) : undefined,
     thread.fromPrism ? suspensionNote(did, pds, fetchImpl) : undefined,
+    pollUri ? fetchPollCard(pollUri, url => getJson(fetchImpl, url), PRISM_APPVIEW) : undefined,
   ])
   const card = buildPostCard({
     thread: thread.body?.thread,
@@ -396,5 +399,6 @@ export async function loadPostCard({
         : undefined,
   })
   if (accountNote && card.kind === 'post') card.accountNote = accountNote
+  if (poll && card.kind === 'post' && !card.contentWarning) card.poll = poll
   return card
 }
