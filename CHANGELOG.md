@@ -5,6 +5,14 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.60] - 2026-12-15
+
+### Fixed
+
+- Editing a post keeps its links, mentions and tags, which Bluesky needs to
+  accept the edit. Adding a new one, or taking one out, now says so before
+  saving, instead of the edit quietly not showing on Bluesky.
+
 ## [0.3.55] - 2026-12-15
 
 ### Fixed
