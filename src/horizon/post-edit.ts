@@ -20,6 +20,15 @@ import {com} from '../lexicons'
 import type {PostView} from '../types'
 
 export const EDIT_WINDOW_MS = 5 * 60_000
+
+/** No edits from an account younger than a week (as Bluesky's beta), so new accounts can't use edits to bait or harass. */
+export const MIN_ACCOUNT_AGE_MS = 7 * 24 * 60 * 60_000
+
+/** Whether the post's author is old enough to edit; an unknown join date isn't held against them. */
+export function oldEnoughToEdit(post: PostView, now = Date.now()): boolean {
+  const joined = Date.parse((post.author as {createdAt?: string}).createdAt ?? '')
+  return !Number.isFinite(joined) || now - joined >= MIN_ACCOUNT_AGE_MS
+}
 const PUBLIC_POST = /^at:\/\/([^/]+)\/app\.bsky\.feed\.post\/([^/]+)$/
 const KRYPHOCRON_POST = /^at:\/\/([^/]+)\/tools\.kryphocron\.feed\.postPrivate\/([^/]+)$/
 const SPACE_POST = /^at:space\/[^/]+\/[^/]+\/[^/]+\/([^/]+)\/([^/]+)\/([^/]+)$/
@@ -50,6 +59,7 @@ export function postedAt(post: PostView): number {
 export function editTimeLeft(post: PostView, me: string | undefined, now = Date.now()): number {
   const m = PUBLIC_POST.exec(post.uri)
   if (!m || !me || m[1] !== me) return 0
+  if (!oldEnoughToEdit(post, now)) return 0
   if ((post as {editedAt?: string}).editedAt) return 0
   const left = postedAt(post) + EDIT_WINDOW_MS - now
   return left > 0 ? left : 0

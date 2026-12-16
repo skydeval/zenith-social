@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest'
 
-import {EDIT_WINDOW_MS, editTimeLeft, keepFacets, savePostEdit} from './post-edit'
+import {EDIT_WINDOW_MS, editTimeLeft, keepFacets, MIN_ACCOUNT_AGE_MS, savePostEdit} from './post-edit'
 
 const ME = 'did:plc:aaaa'
 const URI = `at://${ME}/app.bsky.feed.post/3kabc`
@@ -93,5 +93,17 @@ describe('links, mentions and tags in a Bluesky edit', () => {
 
   it('a post without any stays without', () => {
     expect(keepFacets('hi', undefined, 'hello', [])).toBeUndefined()
+  })
+})
+
+describe('account age', () => {
+  it('no edits from an account younger than a week', () => {
+    const young = post({author: {did: ME, handle: 'a.test', createdAt: new Date(1_000_000 - MIN_ACCOUNT_AGE_MS + 60_000).toISOString()}})
+    expect(editTimeLeft(young, ME, 1_000_000)).toBe(0)
+  })
+
+  it('a week old can edit', () => {
+    const old = post({author: {did: ME, handle: 'a.test', createdAt: new Date(1_000_000 - MIN_ACCOUNT_AGE_MS).toISOString()}})
+    expect(editTimeLeft(old, ME, 1_000_000)).toBe(EDIT_WINDOW_MS)
   })
 })
