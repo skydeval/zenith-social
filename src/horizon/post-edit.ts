@@ -68,12 +68,56 @@ export function recordImages(record: Record<string, unknown>): Img[] {
 
 export class EditError extends Error {
   constructor(
-    readonly reason: 'changed' | 'late' | 'empty' | 'failed',
+    readonly reason: 'changed' | 'late' | 'empty' | 'facets' | 'failed',
     message: string,
   ) {
     super(message)
     this.name = 'EditError'
   }
+}
+
+type Facet = {index: {byteStart: number; byteEnd: number}; features: unknown[]; [k: string]: unknown}
+
+const utf8 = new TextEncoder()
+const fromUtf8 = new TextDecoder()
+
+/** What a facet covers, as text. */
+function facetText(text: Uint8Array, f: Facet): string {
+  return fromUtf8.decode(text.slice(f.index.byteStart, f.index.byteEnd))
+}
+
+/**
+ * The post's own links, mentions and tags, moved to where they now sit in
+ * `text`: Bluesky takes an edit only when these stay as they were (only their
+ * places may change), so one that's gone, or a new one, can't be saved as a
+ * Bluesky edit. Throws an EditError naming what changed.
+ */
+export function keepFacets(oldText: string, oldFacets: unknown, text: string, detected: unknown): Facet[] | undefined {
+  const before = utf8.encode(oldText)
+  const facets = (Array.isArray(oldFacets) ? oldFacets : []) as Facet[]
+  const kept: Facet[] = []
+  let from = 0
+  for (const f of facets) {
+    if (!f?.index) continue
+    const covered = facetText(before, f)
+    const at = covered ? text.indexOf(covered, from) : -1
+    if (at < 0) {
+      throw new EditError('facets', `Bluesky only takes an edit that keeps the post’s links, mentions and tags. Put “${covered}” back to save it.`)
+    }
+    const byteStart = utf8.encode(text.slice(0, at)).length
+    kept.push({...structuredClone(f), index: {byteStart, byteEnd: byteStart + utf8.encode(covered).length}})
+    from = at + covered.length
+  }
+  const now = utf8.encode(text)
+  for (const d of (Array.isArray(detected) ? detected : []) as Facet[]) {
+    if (!d?.index) continue
+    /* Inside one it keeps is the same one (a shortened link reads as a link too); anything else is new, or a kept one made longer. */
+    const inside = kept.some((k) => d.index.byteStart >= k.index.byteStart && d.index.byteEnd <= k.index.byteEnd)
+    if (!inside) {
+      throw new EditError('facets', `Bluesky doesn’t take new links, mentions or tags in an edit (“${facetText(now, d)}”). Post it separately, or take it out to save the edit.`)
+    }
+  }
+  return kept.length ? kept : undefined
 }
 
 /**
@@ -101,7 +145,9 @@ export async function savePostEdit(
   await rt.detectFacets(clients.appviewClient as never)
   const record: Record<string, unknown> = structuredClone(got.value)
   record.text = rt.text
-  if (rt.facets?.length) record.facets = rt.facets
+  /* The post's own links, mentions and tags, moved to where they now sit (Bluesky takes no others). */
+  const facets = keepFacets(String(got.value.text ?? ''), got.value.facets, rt.text, rt.facets)
+  if (facets?.length) record.facets = facets
   else delete record.facets
   if (edit.langs) record.langs = edit.langs
   const recImages = recordImages(record)

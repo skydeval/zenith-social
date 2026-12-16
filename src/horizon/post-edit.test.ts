@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest'
 
-import {EDIT_WINDOW_MS, editTimeLeft, savePostEdit} from './post-edit'
+import {EDIT_WINDOW_MS, editTimeLeft, keepFacets, savePostEdit} from './post-edit'
 
 const ME = 'did:plc:aaaa'
 const URI = `at://${ME}/app.bsky.feed.post/3kabc`
@@ -23,7 +23,8 @@ describe('savePostEdit', () => {
   it('changes only text, facets and alt text, and writes against the version read', async () => {
     const original = {
       $type: 'app.bsky.feed.post',
-      text: 'hello',
+      text: 'hello https://example.com',
+      facets: [{index: {byteStart: 6, byteEnd: 25}, features: [{$type: 'app.bsky.richtext.facet#link', uri: 'https://example.com'}]}],
       createdAt: '2026-12-05T00:00:00.000Z',
       langs: ['en'],
       reply: {root: {uri: 'at://x/app.bsky.feed.post/r', cid: 'r'}, parent: {uri: 'at://x/app.bsky.feed.post/p', cid: 'p'}},
@@ -38,11 +39,12 @@ describe('savePostEdit', () => {
       }),
     }
     const appviewClient = {}
-    const out = await savePostEdit({pdsClient, appviewClient} as never, post(), {text: 'hello there https://example.com', alts: ['new alt']})
+    const out = await savePostEdit({pdsClient, appviewClient} as never, post(), {text: 'well hello https://example.com', alts: ['new alt']})
     const put = calls.find((c) => c.method === 'put')!.input as {record: Record<string, unknown>; swapRecord: string}
     expect(put.swapRecord).toBe('cid-1')
-    expect(put.record.text).toBe('hello there https://example.com')
-    expect((put.record.facets as unknown[]).length).toBe(1)
+    expect(put.record.text).toBe('well hello https://example.com')
+    /* The post's own link, moved to where it now sits. */
+    expect(put.record.facets).toEqual([{index: {byteStart: 11, byteEnd: 30}, features: [{$type: 'app.bsky.richtext.facet#link', uri: 'https://example.com'}]}])
     expect(put.record.createdAt).toBe(original.createdAt)
     expect(put.record.reply).toEqual(original.reply)
     expect(put.record.langs).toEqual(['en'])
@@ -56,5 +58,40 @@ describe('savePostEdit', () => {
   it('refuses when the post changed since it was opened', async () => {
     const pdsClient = {call: vi.fn(async () => ({value: {text: 'x', createdAt: 'y'}, cid: 'cid-other'}))}
     await expect(savePostEdit({pdsClient, appviewClient: {}} as never, post(), {text: 'new', alts: []})).rejects.toMatchObject({reason: 'changed'})
+  })
+})
+
+describe('links, mentions and tags in a Bluesky edit', () => {
+  const link = (start: number, end: number, uri: string) => ({index: {byteStart: start, byteEnd: end}, features: [{$type: 'app.bsky.richtext.facet#link', uri}]})
+  const tag = (start: number, end: number, t: string) => ({index: {byteStart: start, byteEnd: end}, features: [{$type: 'app.bsky.richtext.facet#tag', tag: t}]})
+
+  it('keeps them, moved to where they now sit', () => {
+    const old = 'see example.com/long... #zen'
+    const facets = [link(4, 22, 'https://example.com/long/path'), tag(23, 27, 'zen')]
+    const text = 'oh, do see example.com/long... #zen'
+    const kept = keepFacets(old, facets, text, [link(11, 27, 'https://example.com/long'), tag(30, 34, 'zen')])!
+    expect(kept.map((f) => f.index)).toEqual([{byteStart: 11, byteEnd: 29}, {byteStart: 30, byteEnd: 34}])
+    expect(kept[0]!.features).toEqual(facets[0]!.features)
+  })
+
+  it('counts bytes, not characters', () => {
+    const kept = keepFacets('#zen', [tag(0, 4, 'zen')], 'é ✨ #zen', [tag(7, 11, 'zen')])!
+    expect(kept[0]!.index).toEqual({byteStart: 7, byteEnd: 11})
+  })
+
+  it('refuses when one is gone', () => {
+    expect(() => keepFacets('hi #zen', [tag(3, 7, 'zen')], 'hi there', [])).toThrow(/Put “#zen” back/)
+  })
+
+  it('refuses a new one', () => {
+    expect(() => keepFacets('hi', [], 'hi #new', [tag(3, 7, 'new')])).toThrow(/new links, mentions or tags/)
+  })
+
+  it('refuses a kept one made longer', () => {
+    expect(() => keepFacets('#zen', [tag(0, 4, 'zen')], '#zenith', [tag(0, 7, 'zenith')])).toThrow(/new links/)
+  })
+
+  it('a post without any stays without', () => {
+    expect(keepFacets('hi', undefined, 'hello', [])).toBeUndefined()
   })
 })
