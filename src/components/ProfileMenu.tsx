@@ -29,6 +29,7 @@ import {exemptionsFor, type KeptExemption, unexempt} from '../state/umbrae-exemp
 import {setUmbraeBlock, umbraeBlockGranted, umbraeBlocks} from '../state/umbrae-blocks'
 import {requestUmbraePermissions} from '../auth'
 import {VouchDialog} from './UmbraeVouch'
+import {noteFiltersChanged} from '../lib/app-push'
 
 /*
  * The profile's "More options" menu: copy link,
@@ -130,11 +131,12 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
           /* prism's cached copy of this block no longer applies. */
           forgetBlock(c.did, props.profile.did)
           await c.pdsClient.call(unblockActor, uri as AtUriString)
+          noteFiltersChanged()
         },
         'Account unblocked',
       )
     }
-    return run({...v(), blocking: 'pending'}, () => c.pdsClient.call(blockActor, {did: did()}), 'Account blocked')
+    return run({...v(), blocking: 'pending'}, () => c.pdsClient.call(blockActor, {did: did()}).then(noteFiltersChanged), 'Account blocked')
   }
 
   /*

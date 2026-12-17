@@ -34,6 +34,7 @@ import {setScreenTitle} from '../state/titles'
 import {umbraeAvailable} from '../horizon/umbrae'
 import {hiddenListPath, makeHiddenList} from '../state/umbrae-lists'
 import {HiddenListRows} from './HiddenList'
+import {noteFiltersChanged} from '../lib/app-push'
 
 /*
  * Lists: your user lists and moderation lists, making new ones, and a list's own
@@ -533,6 +534,7 @@ export function ListScreen() {
         forgetBlockList(c.did, uri())
         await c.pdsClient.call(unblockActorList, {list: uri() as AtUriString})
       }
+      noteFiltersChanged()
       showMessage(on ? 'List blocked' : 'List unblocked')
     } catch (e) {
       setViewer(before)

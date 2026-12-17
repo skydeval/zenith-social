@@ -17,6 +17,8 @@ async function tracked<T>(
   try {
     const result = await run()
     settle?.(true)
+    /* The host's push filters (src/lib/app-push.ts) read mutes again. */
+    window.dispatchEvent(new Event('zenith:filters-changed'))
     return result
   } catch (error) {
     settle?.(false)

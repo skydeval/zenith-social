@@ -40,6 +40,7 @@ import {Menu, type MenuItem} from './Menu'
 import {ReportDialog} from './ReportDialog'
 import {openActAs} from '../state/act-as-request'
 import {canActAsOthers} from '../state/system-accounts-store'
+import {noteFiltersChanged} from '../lib/app-push'
 
 /*
  * A post's "More options" menu: pin (your own),
@@ -280,6 +281,7 @@ export function PostMenu(props: {post: PostView; onEdit?: () => void; feedContex
       void c.pdsClient.call(blockActor, {did: did as DidString}).then(
         (res) => {
           noteViewer(did, {blocking: (res as {uri?: string} | undefined)?.uri ?? 'pending'})
+          noteFiltersChanged()
           say('Account blocked')()
         },
         (e) => {

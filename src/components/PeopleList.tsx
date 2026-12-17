@@ -15,6 +15,7 @@ import {isGuest} from '../state/guest'
 import {showError, showMessage} from '../state/interactions'
 import {Avatar} from './Avatar'
 import {Dialog} from './Dialog'
+import {noteFiltersChanged} from '../lib/app-push'
 
 /**
  * A paged list of accounts with Follow buttons, loading ahead as it scrolls.
@@ -150,6 +151,7 @@ function PersonActions(props: {p: ProfileDetailed; moderate: boolean}) {
       async () => {
         const res = (await c.pdsClient.call(blockActor, {did: did()})) as {uri?: string} | undefined
         if (res?.uri) setViewer((v) => ({...v, blocking: res.uri}))
+        noteFiltersChanged()
       },
       `Blocked ${name()}`,
     )
@@ -162,6 +164,7 @@ function PersonActions(props: {p: ProfileDetailed; moderate: boolean}) {
         /* prism's cached copy of this block no longer applies. */
         forgetBlock(c.did, props.p.did)
         await c.pdsClient.call(unblockActor, uri as AtUriString)
+        noteFiltersChanged()
       },
       `Unblocked ${name()}`,
     )

@@ -16,6 +16,7 @@ import {accountPrefs, accountPrefsError, changeAccountPrefs, loadAccountPrefs} f
 import {useApp} from '../../state/api-context'
 import {showError} from '../../state/interactions'
 import type {ProfileDetailed} from '../../types'
+import {noteFiltersChanged} from '../../lib/app-push'
 
 /*
  * Muted words and tags, muted accounts and blocked accounts.
@@ -286,6 +287,7 @@ export function BlockedAccounts() {
         const res = (await c.pdsClient.call(blockActor, {did: p.did as DidString})) as {uri?: string} | undefined
         setBlocks((m) => (m.set(p.did, res?.uri ?? 'pending'), m))
       }
+      noteFiltersChanged()
     } catch {
       /* Left as it was. Say so. */
       showError(`Couldn’t ${current ? 'unblock' : 'block'} ${displayName(p)}. Try again.`)
