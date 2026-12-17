@@ -207,6 +207,17 @@ export function MediaControls(props: {
               aria-label="Volume"
               aria-valuetext={props.api.muted() ? 'Muted' : `${Math.round(props.api.volume() * 100)}%`}
               onInput={(e) => props.api.setVolume(Number(e.currentTarget.value) / 100)}
+              onPointerDown={(e) => {
+                /* Let go and the slider gives up focus, so it and the bar drop at once (the keyboard keeps it). */
+                const el = e.currentTarget
+                const done = () => {
+                  window.removeEventListener('pointerup', done)
+                  window.removeEventListener('pointercancel', done)
+                  el.blur()
+                }
+                window.addEventListener('pointerup', done)
+                window.addEventListener('pointercancel', done)
+              }}
               style={{'--done': `${(props.api.muted() ? 0 : props.api.volume()) * 100}%`}}
             />
           </div>

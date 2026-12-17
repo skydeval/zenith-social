@@ -1811,7 +1811,8 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
   background: linear-gradient(to top, rgb(0 0 0 / 0.75), transparent);
   opacity: 0; transform: translateY(4px); transition: opacity 0.15s, transform 0.15s;
 }
-.mc:hover .mc-bar, .mc:focus-within .mc-bar, .mc.paused .mc-bar { opacity: 1; transform: none; }
+/* Kept up by keyboard focus only: a click or a drag leaves focus behind, and the bar would stay long after the pointer's gone. */
+.mc:hover .mc-bar, .mc:has(:focus-visible) .mc-bar, .mc.paused .mc-bar { opacity: 1; transform: none; }
 @media (hover: none) { .mc-bar { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .mc-bar { transition: none; } }
 .mc-btn { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 8px; background: none; color: #fff; font: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
@@ -2012,7 +2013,9 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 /* Volume: a vertical slider rising above the speaker button, so it fits tall, narrow videos too. */
 .mc-volwrap { position: relative; display: inline-flex; }
 .mc-volpop { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); display: none; padding: 10px 8px 8px; border-radius: 10px; background: rgb(0 0 0 / 0.72); }
-.mc-volwrap:hover .mc-volpop, .mc-volwrap:focus-within .mc-volpop { display: block; }
+/* Pointed at (a touch screen's tap leaves a hover behind, so not there), or focused: letting go of the slider gives up its focus (MediaControls). */
+@media (hover: hover) { .mc-volwrap:hover .mc-volpop { display: block; } }
+.mc-volwrap:focus-within .mc-volpop { display: block; }
 .mc-vol {
   display: block; width: 6px; height: 84px; margin: 0; writing-mode: vertical-lr; direction: rtl;
   appearance: none; -webkit-appearance: none; border-radius: 3px; cursor: pointer;
