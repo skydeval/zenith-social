@@ -391,7 +391,7 @@ function PhoneDock(props: {me?: Me; accountItems: () => MenuItem[]; onTab: (t: P
             clearTimeout(holdTimer)
             holdTimer = window.setTimeout(() => {
               heldAt = Date.now()
-              navigator.vibrate?.(10)
+              navigator.vibrate?.(25)
               const r = el.getBoundingClientRect()
               openContextMenu({x: r.right, y: r.bottom, alignRight: true, above: r.top, items: props.accountItems(), label: 'Accounts', from: el})
             }, HOLD_MS)

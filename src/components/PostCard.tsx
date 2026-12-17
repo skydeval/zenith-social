@@ -201,7 +201,7 @@ export function PostCard(rawProps: {
       clearTimeout(holdTimer)
       holdTimer = window.setTimeout(() => {
         heldAt = Date.now()
-        navigator.vibrate?.(10)
+        navigator.vibrate?.(25)
         showWho(of)
       }, HOLD_MS)
       const stop = (ev: PointerEvent) => {
