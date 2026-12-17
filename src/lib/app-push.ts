@@ -11,7 +11,8 @@ import {openRoute} from '../state/deck'
  * account wants pushed: its mutes and blocks, who it follows, and its own
  * push settings, so a notification shows only as the account would see it
  * here. Mutes and blocks include the members of the mute and block lists the
- * account subscribes to. Kept fresh while the page is open, and sent again
+ * account subscribes to; muted words go too, and the threads it muted (those
+ * its recent posts and replies are in, and any muted here). Kept fresh while the page is open, and sent again
  * straight after a mute, block or list change made here. A tapped
  * notification opens what it's about. Anywhere else, nothing happens.
  */
@@ -32,7 +33,13 @@ type Filters = {
   blocked: string[]
   follows: string[]
   prefs: Record<string, {push?: boolean; include?: string}>
+  /** Muted words still in force, as the account's preferences hold them. */
+  words: MutedWord[]
+  /** Roots of muted threads. */
+  threads: string[]
 }
+
+type MutedWord = {value: string; targets: string[]; actorTarget?: string; expiresAt?: string}
 
 const plugin = () => (window as {Capacitor?: {Plugins?: {ZenithPush?: Plugin}}}).Capacitor?.Plugins?.ZenithPush
 
@@ -57,10 +64,73 @@ async function all<K extends string, T>(read: (cursor?: string) => Promise<Page<
 
 type Person = {did: string; viewer?: {mutedOnlyReposts?: boolean; mutedOnlyQuoteposts?: boolean}}
 
+/* Pages of the account's own posts and replies read for muted threads. */
+const THREAD_PAGES = 3
+/* Threads muted here kept per account, for ones its recent posts don't reach. */
+const KEPT_THREADS = 500
+const keptKey = (did: string) => `zenith:push-muted-threads:${did}`
+
+function keptThreads(did: string): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(keptKey(did)) ?? '[]') as unknown
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+/** A thread muted or unmuted here: kept for the host's push filters, which are then sent again. */
+export function noteThreadMute(did: string, root: string, muted: boolean) {
+  try {
+    const rest = keptThreads(did).filter((r) => r !== root)
+    localStorage.setItem(keptKey(did), JSON.stringify(muted ? [root, ...rest].slice(0, KEPT_THREADS) : rest))
+  } catch {
+    /* Found again from the account's posts at the next send, when it's one of its threads. */
+  }
+  noteFiltersChanged()
+}
+
+type ThreadPost = {uri: string; viewer?: {threadMuted?: boolean}}
+type FeedItem = {post: ThreadPost; reply?: {root?: ThreadPost}}
+
+/**
+ * The muted threads the account's recent posts and replies are in (the
+ * AppView marks each root), with the ones muted here. A root its posts
+ * reach and show unmuted was unmuted elsewhere, so it's dropped.
+ */
+async function mutedThreads(c: CurrentClients, call: <T>(method: unknown, params: Record<string, unknown>) => Promise<T>): Promise<string[]> {
+  const seen = new Map<string, boolean>()
+  let cursor: string | undefined
+  for (let i = 0; i < THREAD_PAGES; i++) {
+    const page = await call<{feed?: FeedItem[]; cursor?: string}>(app.bsky.feed.getAuthorFeed, {actor: c.did, filter: 'posts_with_replies', limit: 100, cursor})
+    for (const item of page.feed ?? []) {
+      const root = item.reply?.root?.uri ? item.reply.root : item.post
+      if (root?.uri && !seen.get(root.uri)) seen.set(root.uri, !!root.viewer?.threadMuted)
+    }
+    cursor = page.cursor
+    if (!cursor) break
+  }
+  const kept = keptThreads(c.did).filter((r) => seen.get(r) !== false)
+  return [...new Set([...[...seen].filter(([, m]) => m).map(([r]) => r), ...kept])]
+}
+
+/** The account's muted words still in force. */
+async function mutedWords(c: CurrentClients): Promise<MutedWord[]> {
+  const res = await (c.pdsClient.call as unknown as (m: unknown, p: unknown) => Promise<{preferences?: Array<{$type?: string; items?: MutedWord[]}>}>)(app.bsky.actor.getPreferences, {})
+  const now = new Date().toISOString()
+  return (res.preferences ?? [])
+    .filter((p) => p.$type === 'app.bsky.actor.defs#mutedWordsPref')
+    .flatMap((p) => p.items ?? [])
+    .filter((w) => w.value && (!w.expiresAt || w.expiresAt > now))
+    .map(({value, targets, actorTarget, expiresAt}) => ({value, targets: targets ?? [], actorTarget, expiresAt}))
+}
+
 async function filtersFor(c: CurrentClients): Promise<Filters> {
   const call = <T>(method: unknown, params: Record<string, unknown>) => c.appviewClient.call(method as never, params as never) as Promise<T>
   const prefs = ((await call<{preferences?: Filters['prefs']}>(app.bsky.notification.getPreferences, {}).catch(() => ({}))) as {preferences?: Filters['prefs']}).preferences ?? {}
-  const onlyFollows = Object.values(prefs).some((p) => p?.include === 'follows')
+  /* Unread pieces are left empty rather than holding the rest back. */
+  const [words, threads] = await Promise.all([mutedWords(c).catch(() => []), mutedThreads(c, call).catch(() => keptThreads(c.did))])
+  const onlyFollows = Object.values(prefs).some((p) => p?.include === 'follows') || words.some((w) => w.actorTarget === 'exclude-following')
   /* Every member of a mute or block list the account subscribes to. */
   const members = async (lists: Array<{uri: string}>) =>
     (
@@ -85,6 +155,8 @@ async function filtersFor(c: CurrentClients): Promise<Filters> {
     blocked: others([...blocks.map((p) => p.did), ...blockLists]),
     follows: follows.map((p) => p.did),
     prefs,
+    words,
+    threads,
   }
 }
 

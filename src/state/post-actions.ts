@@ -13,6 +13,8 @@ import type {PostView} from '../types'
 import {isHiddenDisplay} from '#/horizon/umbrae/post-uri'
 import {deleteHidden} from '#/horizon/umbrae/writes'
 import {deletePrivateSpaceRecord, isPrivateSpaceRecord} from '#/horizon/umbrae/private-writes'
+import {getCurrentDid} from '#/horizon/routing/current-clients'
+import {noteThreadMute} from '../lib/app-push'
 
 /*
  * The post menu's writes, with what each changes shown at once:
@@ -52,6 +54,8 @@ export async function setThreadMute(appviewClient: Client, post: PostView, rootU
       if (mute) await appviewClient.call(app.bsky.graph.muteThread, {root: rootUri as never})
       else await appviewClient.call(app.bsky.graph.unmuteThread, {root: rootUri as never})
       mirrorThreadMute(rootUri, mute)
+      const did = getCurrentDid()
+      if (did) noteThreadMute(did, rootUri, mute)
     }
   } catch (e) {
     state.set('threadMuted', rootUri, before as boolean)

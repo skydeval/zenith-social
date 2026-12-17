@@ -72,6 +72,7 @@ export function MutedWordsSettings() {
       (pds) => pds.call(addMutedWord, word as never),
     )
       .then(settle)
+      .then(noteFiltersChanged)
       .catch((err) => setError(err instanceof Error ? err.message : String(err)))
   }
 
@@ -82,7 +83,7 @@ export function MutedWordsSettings() {
     void changeAccountPrefs(
       (p) => ({...p, moderationPrefs: {...p.moderationPrefs, mutedWords: p.moderationPrefs.mutedWords.filter((m) => m !== (w as never) && (m.id ?? m.value) !== (w.id ?? w.value))}}),
       (pds) => pds.call(removeMutedWord, w as never),
-    ).catch(() => {})
+    ).then(noteFiltersChanged, () => {})
   }
 
   const renew = (w: MutedWord, d: Duration) => {
@@ -90,7 +91,7 @@ export function MutedWordsSettings() {
     void changeAccountPrefs(
       (p) => ({...p, moderationPrefs: {...p.moderationPrefs, mutedWords: p.moderationPrefs.mutedWords.map((m) => ((m.id ?? m.value) === (w.id ?? w.value) ? (next as never) : m))}}),
       (pds) => pds.call(updateMutedWord, next as never),
-    ).catch(() => {})
+    ).then(noteFiltersChanged, () => {})
   }
 
   return (
