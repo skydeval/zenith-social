@@ -186,6 +186,12 @@ export function PostCard(rawProps: {
     /* Copy link to post is in the ⋯ menu already. */
     ...(shareInMenu() ? [{section: 'Share'} as MenuItem, ...share.items().filter((i) => !(typeof i === 'object' && 'label' in i && i.label === 'Copy link to post'))] : []),
   ]
+  /*
+   * In a host's web view, a count is part of its button: a tap anywhere on it likes,
+   * reposts or quotes (no near miss on a small number beside it), and
+   * holding it opens who did.
+   */
+  const joined = inApp()
   const holdFor = (of: Engagement) => ({
     onPointerDown: (e: PointerEvent) => {
       if (e.pointerType !== 'touch' || !listsWho()) return
@@ -568,11 +574,20 @@ export function PostCard(rawProps: {
                 >
                   <RepostIcon />
                   <span class="sr">Repost{props.lookOnly ? `, ${props.lookOnly}` : ''}</span>
+                  <Show when={joined}>
+                    <span class="act-count">
+                      {count(shownCount(props.post, 'repost'))}
+                      <span class="sr">
+                        , {plural(shownCount(props.post, 'repost'), 'repost', 'reposts')}
+                        {listsWho() ? '. Hold to see who reposted this' : ''}
+                      </span>
+                    </span>
+                  </Show>
                 </button>
                 <Show
-                  when={listsWho()}
+                  when={!joined && listsWho()}
                   fallback={
-                    <span class="act-count">
+                    !joined && <span class="act-count">
                       {count(shownCount(props.post, 'repost'))}
                       <span class="sr"> {plural(shownCount(props.post, 'repost'), 'repost', 'reposts')}</span>
                     </span>
@@ -598,11 +613,20 @@ export function PostCard(rawProps: {
                   <Show when={isQuoted(bridge.clients.did, props.post.uri)}>
                     <span class="sr"> (you quoted this)</span>
                   </Show>
+                  <Show when={joined}>
+                    <span class="act-count">
+                      {count(freshPost(props.post).quoteCount ?? 0)}
+                      <span class="sr">
+                        , {plural(freshPost(props.post).quoteCount ?? 0, 'quote', 'quotes')}
+                        {listsWho() ? '. Hold to see the quotes' : ''}
+                      </span>
+                    </span>
+                  </Show>
                 </button>
                 <Show
-                  when={listsWho()}
+                  when={!joined && listsWho()}
                   fallback={
-                    <span class="act-count">
+                    !joined && <span class="act-count">
                       {count(freshPost(props.post).quoteCount ?? 0)}
                       <span class="sr"> {plural(freshPost(props.post).quoteCount ?? 0, 'quote', 'quotes')}</span>
                     </span>
@@ -632,11 +656,20 @@ export function PostCard(rawProps: {
                 >
                   <HeartIcon />
                   <span class="sr">Like{props.lookOnly ? `, ${props.lookOnly}` : ''}</span>
+                  <Show when={joined}>
+                    <span class="act-count">
+                      {count(shownCount(props.post, 'like'))}
+                      <span class="sr">
+                        , {plural(shownCount(props.post, 'like'), 'like', 'likes')}
+                        {listsWho() ? '. Hold to see who liked this' : ''}
+                      </span>
+                    </span>
+                  </Show>
                 </button>
                 <Show
-                  when={listsWho()}
+                  when={!joined && listsWho()}
                   fallback={
-                    <span class="act-count">
+                    !joined && <span class="act-count">
                       {count(shownCount(props.post, 'like'))}
                       <span class="sr"> {plural(shownCount(props.post, 'like'), 'like', 'likes')}</span>
                     </span>

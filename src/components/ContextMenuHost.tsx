@@ -47,7 +47,8 @@ function linkItems(a: HTMLAnchorElement): MenuItem[] {
   ]
 }
 
-type Open = {x: number; y: number; items: MenuItem[]; label: string; from: Element}
+/* `alignRight` and `above`: opened from a button (its bottom-right corner, and its top for when there's no room below), as MenuPoint. */
+type Open = {x: number; y: number; alignRight?: boolean; above?: number; items: MenuItem[]; label: string; from: Element}
 const [menu, setMenu] = createSignal<Open>()
 
 /** Open a right-click menu with these items where the pointer was. For a provider to call; returns true. */
@@ -95,7 +96,7 @@ export function ContextMenuHost() {
         <MenuList
           label={m.label}
           items={m.items}
-          at={{x: m.x, y: m.y}}
+          at={{x: m.x, y: m.y, alignRight: m.alignRight, above: m.above}}
           onClose={(refocus) => {
             setMenu(undefined)
             if (refocus && m.from instanceof HTMLElement) m.from.focus({preventScroll: true})

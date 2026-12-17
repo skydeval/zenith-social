@@ -4,6 +4,8 @@ import {Avatar} from '../components/Avatar'
 import {Column, ComposeEditors, ComposeHost, contentOf, MenuColumn} from '../components/Deck'
 import {BellIcon, ChatIcon, HashIcon, HomeIcon, ZenithLogo, MenuIcon, PenIcon, PersonIcon, SearchIcon} from '../components/Icons'
 import {Menu, type MenuItem} from '../components/Menu'
+import {openContextMenu} from '../components/ContextMenuHost'
+import {inApp} from '../lib/app-links'
 import {MusicStrip, VideoPage, videoPageShown} from '../components/MusicPlayer'
 import {ampAllowed} from '../state/amp'
 import type {Box, BoxContent} from '../lib/deck'
@@ -299,7 +301,7 @@ export function PhoneLayout(props: {me?: Me; accountItems: () => MenuItem[]; pag
         </Show>
       </div>
 
-      <PhoneDock me={props.me} onTab={tapTab} composing={composing()} />
+      <PhoneDock me={props.me} accountItems={props.accountItems} onTab={tapTab} composing={composing()} />
 
       <PhoneDrawer me={props.me} accountItems={props.accountItems} />
 
@@ -355,11 +357,14 @@ function FeedStrip(props: {feeds: ResolvedFeed[]}) {
   )
 }
 
+/* How long a press is held to count as holding (as on posts). */
+const HOLD_MS = 500
+
 /*
  * Along the bottom: Zenith Amp's strip, then the tabs, and the new-post
  * button above them on Home.
  */
-function PhoneDock(props: {me?: Me; onTab: (t: PhoneTab) => void; composing: boolean}) {
+function PhoneDock(props: {me?: Me; accountItems: () => MenuItem[]; onTab: (t: PhoneTab) => void; composing: boolean}) {
   const guest = isGuest()
   let dock: HTMLDivElement | undefined
   onMount(() => {
@@ -368,8 +373,58 @@ function PhoneDock(props: {me?: Me; onTab: (t: PhoneTab) => void; composing: boo
     if (dock) ro.observe(dock)
     onCleanup(() => (ro.disconnect(), root.style.removeProperty('--dock-h')))
   })
-  const Tab = (t: {tab: PhoneTab; label: string; icon: () => JSX.Element; count?: () => number; cap?: number; atLeast?: () => boolean}) => (
-    <button type="button" class="tab" aria-current={phoneTab() === t.tab ? 'page' : undefined} title={t.label} onClick={() => props.onTab(t.tab)}>
+  /*
+   * In a host's web view, holding your picture opens the account menu (switch, or add
+   * one) above it; a tap still opens your profile. A held press doesn't also
+   * tap, nor bring up the phone's own menu.
+   */
+  let holdTimer = 0
+  let heldAt = 0
+  const accountHold = (on: boolean) =>
+    on && inApp()
+      ? {
+          onPointerDown: (e: PointerEvent) => {
+            if (e.pointerType !== 'touch') return
+            const el = e.currentTarget as HTMLElement
+            const x = e.clientX
+            const y = e.clientY
+            clearTimeout(holdTimer)
+            holdTimer = window.setTimeout(() => {
+              heldAt = Date.now()
+              navigator.vibrate?.(10)
+              const r = el.getBoundingClientRect()
+              openContextMenu({x: r.right, y: r.bottom, alignRight: true, above: r.top, items: props.accountItems(), label: 'Accounts', from: el})
+            }, HOLD_MS)
+            const stop = (ev: PointerEvent) => {
+              if (ev.type === 'pointermove' && Math.hypot(ev.clientX - x, ev.clientY - y) < 10) return
+              clearTimeout(holdTimer)
+              window.removeEventListener('pointermove', stop)
+              window.removeEventListener('pointerup', stop)
+              window.removeEventListener('pointercancel', stop)
+            }
+            window.addEventListener('pointermove', stop)
+            window.addEventListener('pointerup', stop)
+            window.addEventListener('pointercancel', stop)
+          },
+          onContextMenu: (e: MouseEvent) => e.preventDefault(),
+        }
+      : {}
+  const held = () => {
+    const was = heldAt > 0 && Date.now() - heldAt < 800
+    heldAt = 0
+    return was
+  }
+  const Tab = (t: {tab: PhoneTab; label: string; icon: () => JSX.Element; count?: () => number; cap?: number; atLeast?: () => boolean; accounts?: boolean}) => (
+    <button
+      type="button"
+      class="tab"
+      classList={{'tab-hold': !!t.accounts && inApp()}}
+      aria-current={phoneTab() === t.tab ? 'page' : undefined}
+      aria-description={t.accounts && inApp() ? 'Hold to switch accounts' : undefined}
+      title={t.label}
+      {...accountHold(!!t.accounts)}
+      onClick={() => !held() && props.onTab(t.tab)}
+    >
       {t.icon()}
       <span class="sr">{t.label}</span>
       <Show when={(t.count?.() ?? 0) > 0}>
@@ -404,7 +459,7 @@ function PhoneDock(props: {me?: Me; onTab: (t: PhoneTab) => void; composing: boo
         >
           <Tab tab="messages" label="Chats" icon={ChatIcon} count={chatUnread} />
           <Tab tab="notifications" label="Notifications" icon={BellIcon} count={unreadCount} cap={999} atLeast={unreadAtLeast} />
-          <Tab tab="profile" label="Your profile" icon={() => (props.me ? <Avatar profile={props.me} size={26} noCard /> : <PersonIcon />)} />
+          <Tab tab="profile" label="Your profile" accounts icon={() => (props.me ? <Avatar profile={props.me} size={26} noCard /> : <PersonIcon />)} />
         </Show>
       </nav>
     </div>

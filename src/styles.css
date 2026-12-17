@@ -1732,6 +1732,13 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .post-actions[data-fit="3"] .act:not(:has(+ .act-count)) { padding-right: 4px; }
 .post-actions[data-fit="3"] .act-count { padding-left: 2px; padding-right: 3px; }
 .post-actions[data-fit="3"] .menu-btn { padding-left: 4px; padding-right: 4px; }
+/* In a host's web view the count sits inside its button (one place to tap, hold for who): spaced as when beside it, and still plain once you've liked, reposted or quoted. */
+.post-actions .act:has(> .act-count) { min-width: 0; gap: 0; padding-right: 5px; }
+.post-actions .act > .act-count { min-height: 0; margin: 0; padding: 0 0 0 1px; }
+.post-actions[data-fit="3"] .act:has(> .act-count) { padding-right: 3px; }
+.post-actions :is(.act[aria-pressed="true"], .act.quoted) > .act-count { color: var(--muted); }
+/* Held for a menu (the account menu on your picture, or who liked a post): no text selection, and no phone menu over it. */
+.tab-hold, .post-actions .act { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 /* Still too wide: Save, then Share, move into the ⋯ menu; what's left at the end keeps its place there. */
 .post-actions[data-tuck~="save"] .act.save, .post-actions[data-tuck~="share"] .share-menu { display: none; }
 .post-actions[data-tuck~="save"] .act.save + .menu, .post-actions[data-tuck~="share"] .share-menu + .menu { margin-left: auto; }
