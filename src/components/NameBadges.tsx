@@ -1,7 +1,7 @@
 import {Show} from 'solid-js'
 
 import {accountPrefs} from '../state/account-prefs'
-import {shownBadges} from '../state/badges'
+import {blueskyVerified, shownBadges} from '../state/badges'
 import {BLUESKY_CHECK as CHECK, HorizonBadges} from './HorizonBadges'
 
 /* Bluesky's verification badges, in Bluesky's blue. */
@@ -24,12 +24,12 @@ type Badged = {
   handle: string
   displayName?: string
   labels?: Array<{val: string; src?: string}>
-  verification?: {verifiedStatus?: string; trustedVerifierStatus?: string}
+  verification?: {verifiedStatus?: string; trustedVerifierStatus?: string; verifications?: Array<{issuer?: string; uri?: string; isValid?: boolean}>}
 }
 
 export function NameBadges(props: {profile: Badged; interactive?: boolean}) {
   const verifier = () => props.profile.verification?.trustedVerifierStatus === 'valid'
-  const verified = () => verifier() || props.profile.verification?.verifiedStatus === 'valid'
+  const verified = () => verifier() || blueskyVerified(props.profile.did, props.profile.verification)
   const hidden = () => !!accountPrefs()?.verificationPrefs?.hideBadges
   const horizon = () => shownBadges(props.profile.did)
   const bot = () => !!props.profile.labels?.some((l) => l.val === 'bot' && (!l.src || l.src === props.profile.did))

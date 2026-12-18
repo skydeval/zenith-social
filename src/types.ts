@@ -14,7 +14,7 @@ export type ProfileBasic = {
   createdAt?: string
   labels?: Label[]
   viewer?: {following?: string; followedBy?: string; muted?: boolean; blocking?: string; blockedBy?: boolean}
-  verification?: {verifiedStatus?: string; trustedVerifierStatus?: string}
+  verification?: {verifiedStatus?: string; trustedVerifierStatus?: string; verifications?: Array<{issuer?: string; uri?: string; isValid?: boolean; createdAt?: string}>}
 }
 
 export type ProfileDetailed = ProfileBasic & {

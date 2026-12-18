@@ -74,3 +74,29 @@ export function shownBadges(did: string | undefined): ShownBadge[] {
   if (!did || accountPrefs()?.verificationPrefs?.hideBadges) return []
   return badgesToShow(heldFor(did), badgeCatalog())
 }
+
+/* Horizon's verifier: its verifications are prism's Verified badge, never Bluesky's check. */
+const HORIZON_VERIFIERS = new Set(['did:web:verify.nearhorizon.app'])
+
+type Verification = {
+  verifiedStatus?: string
+  verifications?: Array<{issuer?: string; uri?: string; isValid?: boolean}>
+}
+
+/**
+ * Bluesky's verified check: the view says verified, by a verification that
+ * isn't one of prism's badges. prism's own views count its verifier as
+ * trusted, so a post read through prism says "verified" for an account only
+ * Horizon verified; that one shows as its badge alone, as Bluesky shows it.
+ */
+export function blueskyVerified(did: string, v: Verification | undefined): boolean {
+  if (v?.verifiedStatus !== 'valid') return false
+  if (!v.verifications) return true
+  const badges = heldFor(did) ?? []
+  return isBlueskyVerified(v, new Set(badges.map((b) => b.uri)), new Set([...HORIZON_VERIFIERS, ...badges.map((b) => b.issuer)]))
+}
+
+/** The rule, on its own: some valid verification that's neither a badge's record nor by a badge issuer. */
+export function isBlueskyVerified(v: Verification, badgeUris: ReadonlySet<string>, badgeIssuers: ReadonlySet<string>): boolean {
+  return v.verifiedStatus === 'valid' && (!v.verifications || v.verifications.some((x) => x.isValid !== false && !(x.uri && badgeUris.has(x.uri)) && !(x.issuer && badgeIssuers.has(x.issuer))))
+}
