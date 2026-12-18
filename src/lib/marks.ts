@@ -1,14 +1,18 @@
 /*
  * Text formatting written into a post's text, read as it's shown:
- * *italic* (or _italic_), **bold**, ***bold italic***, ~~strikethrough~~,
- * `code`, and
+ * *italic*, **bold**, ***bold italic***, ~~strikethrough~~, `code`, and
  * code blocks between ``` (a language word may follow the opening ```, on
  * its line, and isn't shown).
  * The markers stay in the post (other apps show them as typed); here they're
  * hidden and the text between them is styled. Formatting nests (`**a *b***`
  * aside); code holds no formatting inside it. A `\` before a marker shows it
- * as typed. Markers never sit inside a link, mention or hashtag. An
- * underscore inside a word (snake_case_name) is never a marker.
+ * as typed. Markers never sit inside a link, mention or hashtag.
+ *
+ * Older forms work too, unannounced: _italic_ and /italic/, __bold__,
+ * ___bold italic___ and ~strikethrough~. These never sit inside a word
+ * (snake_case_name, and/or, he/him and ~5 stay as typed), a `\` before
+ * them stays shown (so ¯\_(ツ)_/¯ is untouched), and a /italic/ holds no
+ * other slash.
  */
 
 export const ITALIC = 1
@@ -29,14 +33,24 @@ export type Run = {text: string; style: number}
 
 const MARKERS: [string, number][] = [
   ['***', ITALIC | BOLD],
+  ['___', ITALIC | BOLD],
   ['**', BOLD],
+  ['__', BOLD],
   ['~~', STRIKE],
   ['*', ITALIC],
   ['_', ITALIC],
+  ['~', STRIKE],
+  ['/', ITALIC],
 ]
-const MARK_CHARS = new Set(['*', '~', '_', '`', '\\'])
-/* A letter or digit: an underscore next to one on the outside is part of a word, not a marker. */
+const MARK_CHARS = new Set(['*', '~', '_', '/', '`', '\\'])
+/** Markers a `\` hides itself before; before `_` and `/` it stays shown. */
+const ESCAPABLE = new Set(['*', '~', '`', '\\'])
+/** Characters whose runs may hold a shorter marker inside (`***` opening `**` or `*`). */
+const NESTABLE = new Set(['*', '_'])
+/* A letter or digit: a marker next to one on the outside is part of a word, not a marker. */
 const WORDY = /[\p{L}\p{N}]/u
+/** The older markers, which never sit inside a word. */
+const strict = (m: string) => m[0] === '_' || m === '~' || m === '/'
 
 /** `opaque[i]`: unit i is inside a link, mention or hashtag (no markers there). */
 export function parseMarks(text: string, opaque?: Uint8Array): Marks {
@@ -65,7 +79,7 @@ export function parseMarks(text: string, opaque?: Uint8Array): Marks {
       /* An escaped marker shows as typed. */
       if (c === '\\') {
         const next = text[i + 1]
-        if (i + 1 < hi && next && next !== '\\' && MARK_CHARS.has(next) && free(i + 1)) {
+        if (i + 1 < hi && next && next !== '\\' && ESCAPABLE.has(next) && free(i + 1)) {
           hidden[i] = 1
           i += 2
         } else i++
@@ -98,15 +112,13 @@ export function parseMarks(text: string, opaque?: Uint8Array): Marks {
         continue
       }
       const run = runAt(i, c, hi)
-      if (c === '_' && i > 0 && WORDY.test(text[i - 1]!)) {
-        i += run
-        continue
-      }
+      const before = i > 0 ? text[i - 1]! : ''
       let matched = false
       for (const [m, s] of MARKERS) {
         if (m[0] !== c || m.length > run) continue
         /* Only the whole run opens (so `**` never opens as `*`), save `***` opening `**` or `*` around another. */
-        if (m.length !== run && !(run === 3 && c === '*')) continue
+        if (m.length !== run && !(run === 3 && NESTABLE.has(c))) continue
+        if (strict(m) && (WORDY.test(before) || before === '\\')) continue
         const close = findClose(i + m.length, hi, m)
         if (close === undefined) continue
         for (let k = 0; k < m.length; k++) hidden[i + k] = hidden[close + k] = 1
@@ -180,12 +192,14 @@ export function parseMarks(text: string, opaque?: Uint8Array): Marks {
       }
       if (c === ch) {
         const run = runAt(k, ch, hi)
-        const fits = run === m.length || (ch === '*' && run > m.length && run <= 3)
-        const wordAfter = ch === '_' && k + run < text.length && WORDY.test(text[k + run]!)
+        const fits = run === m.length || (NESTABLE.has(ch) && run > m.length && run <= 3)
+        const wordAfter = strict(m) && k + run < text.length && WORDY.test(text[k + run]!)
         if (fits && !wordAfter && k > from && !/\s/.test(text[k - 1]!)) {
           /* For a longer run, the marker closes at its end (`**a *b***`: the `*` closes first). */
           return k + run - m.length
         }
+        /* A /italic/ holds no other slash (paths and and/or stay as typed). */
+        if (m === '/') return undefined
         k += run
         continue
       }
@@ -228,5 +242,5 @@ export function codeBlocks(marks: Marks, from = 0, to = marks.style.length): [nu
 
 /** Whether the text could hold any formatting (a quick check before parsing). */
 export function mayHaveMarks(text: string): boolean {
-  return /[*~_`]/.test(text)
+  return /[*~_/`]/.test(text)
 }

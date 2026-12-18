@@ -13,17 +13,35 @@ describe('text formatting', () => {
     expect(runs('`b`')).toEqual([{text: 'b', style: CODE}])
   })
 
-  it('reads _ as italic too, never inside a word', () => {
+  it('reads the older forms, never inside a word', () => {
     expect(runs('the labs _know_.')).toEqual([{text: 'the labs ', style: 0}, {text: 'know', style: ITALIC}, {text: '.', style: 0}])
     expect(runs('_two words_')).toEqual([{text: 'two words', style: ITALIC}])
-    expect(runs('snake_case_name')).toEqual([{text: 'snake_case_name', style: 0}])
-    expect(runs('a _b_c d')).toEqual([{text: 'a _b_c d', style: 0}])
-    expect(runs('x_y _z_')).toEqual([{text: 'x_y ', style: 0}, {text: 'z', style: ITALIC}])
-    expect(runs('_ a _')).toEqual([{text: '_ a _', style: 0}])
-    expect(runs('__a__')).toEqual([{text: '__a__', style: 0}])
-    expect(runs('\\_a_')).toEqual([{text: '_a_', style: 0}])
+    expect(runs('__b__')).toEqual([{text: 'b', style: BOLD}])
+    expect(runs('___b___')).toEqual([{text: 'b', style: BOLD | ITALIC}])
+    expect(runs('__a _b___')).toEqual([{text: 'a ', style: BOLD}, {text: 'b', style: BOLD | ITALIC}])
+    expect(runs('a ~b~ c')).toEqual([{text: 'a ', style: 0}, {text: 'b', style: STRIKE}, {text: ' c', style: 0}])
+    expect(runs('so /very/ old')).toEqual([{text: 'so ', style: 0}, {text: 'very', style: ITALIC}, {text: ' old', style: 0}])
     expect(runs('**_a_**')).toEqual([{text: 'a', style: BOLD | ITALIC}])
     expect(runs('~~_a_~~')).toEqual([{text: 'a', style: STRIKE | ITALIC}])
+  })
+
+  it('leaves words, paths, numbers and shrugs as typed', () => {
+    for (const t of [
+      'snake_case_name',
+      'a _b_c d',
+      '_ a _',
+      'and/or he/him w/o they/them / it/its',
+      'see /usr/bin/ now',
+      'lol /s',
+      'about ~5 to ~10 min',
+      'a~b~c',
+      '¯\\_(ツ)_/¯',
+      'x/y/z',
+    ]) {
+      expect(runs(t)).toEqual([{text: t, style: 0}])
+    }
+    expect(runs('x_y _z_')).toEqual([{text: 'x_y ', style: 0}, {text: 'z', style: ITALIC}])
+    expect(runs('\\*a*')).toEqual([{text: '*a*', style: 0}])
   })
 
   it('nests', () => {
