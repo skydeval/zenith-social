@@ -4,7 +4,7 @@ import {Dynamic} from 'solid-js/web'
 
 import {linkRequiresWarning} from '#/lib/strings/url-helpers'
 
-import {BOLD, CODE, codeBlocks, ITALIC, markRuns, type Marks, mayHaveMarks, parseMarks, type Run, STRIKE} from '../lib/marks'
+import {BOLD, CODE, codeBlocks, ITALIC, markRuns, type Marks, mayHaveMarks, parseMarks, type Run, STRIKE, UNDERLINE} from '../lib/marks'
 import {safeHref, segments} from '../lib/richtext'
 import {profilePath} from '../lib/paths'
 import {showError, showMessage} from '../state/interactions'
@@ -19,6 +19,7 @@ function Styled(props: {run: Run}): JSX.Element {
   let out: JSX.Element = props.run.text
   if (s() & CODE) out = <code class="post-code">{out}</code>
   if (s() & STRIKE) out = <s>{out}</s>
+  if (s() & UNDERLINE) out = <u>{out}</u>
   if (s() & BOLD) out = <strong>{out}</strong>
   if (s() & ITALIC) out = <em>{out}</em>
   return out
@@ -53,7 +54,7 @@ type Item = ReturnType<typeof segments>[number] & {start: number}
 
 /**
  * `inline` draws a span inside other text (spoiler parts) instead of a paragraph.
- * `marks`: post text, where *italic*, **bold**, ~~strikethrough~~, `code` and ```code blocks``` are shown styled.
+ * `marks`: post text, where *italic*, **bold**, ~~strikethrough~~, _underline_, `code` and ```code blocks``` are shown styled.
  */
 export function RichText(props: {text: string; facets?: Facet[]; class?: string; inline?: boolean; marks?: boolean}) {
   const read = createMemo(() => {

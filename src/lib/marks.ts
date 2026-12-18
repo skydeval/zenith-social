@@ -1,12 +1,14 @@
 /*
  * Text formatting written into a post's text, read as it's shown:
- * *italic*, **bold**, ***bold italic***, ~~strikethrough~~, `code`, and
+ * *italic*, **bold**, ***bold italic***, ~~strikethrough~~, _underline_ (or
+ * __underline__), `code`, and
  * code blocks between ``` (a language word may follow the opening ```, on
  * its line, and isn't shown).
  * The markers stay in the post (other apps show them as typed); here they're
  * hidden and the text between them is styled. Formatting nests (`**a *b***`
  * aside); code holds no formatting inside it. A `\` before a marker shows it
- * as typed. Markers never sit inside a link, mention or hashtag.
+ * as typed. Markers never sit inside a link, mention or hashtag. An
+ * underscore inside a word (snake_case_name) is never a marker.
  */
 
 export const ITALIC = 1
@@ -15,6 +17,7 @@ export const STRIKE = 4
 export const CODE = 8
 /** A code block (```); its own block, with nothing else inside. */
 export const CODEBLOCK = 16
+export const UNDERLINE = 32
 
 export type Marks = {
   /** Per UTF-16 unit: the styles on it. */
@@ -29,9 +32,13 @@ const MARKERS: [string, number][] = [
   ['***', ITALIC | BOLD],
   ['**', BOLD],
   ['~~', STRIKE],
+  ['__', UNDERLINE],
   ['*', ITALIC],
+  ['_', UNDERLINE],
 ]
-const MARK_CHARS = new Set(['*', '~', '`', '\\'])
+const MARK_CHARS = new Set(['*', '~', '_', '`', '\\'])
+/* A letter or digit: an underscore next to one on the outside is part of a word, not a marker. */
+const WORDY = /[\p{L}\p{N}]/u
 
 /** `opaque[i]`: unit i is inside a link, mention or hashtag (no markers there). */
 export function parseMarks(text: string, opaque?: Uint8Array): Marks {
@@ -93,6 +100,10 @@ export function parseMarks(text: string, opaque?: Uint8Array): Marks {
         continue
       }
       const run = runAt(i, c, hi)
+      if (c === '_' && i > 0 && WORDY.test(text[i - 1]!)) {
+        i += run
+        continue
+      }
       let matched = false
       for (const [m, s] of MARKERS) {
         if (m[0] !== c || m.length > run) continue
@@ -172,7 +183,8 @@ export function parseMarks(text: string, opaque?: Uint8Array): Marks {
       if (c === ch) {
         const run = runAt(k, ch, hi)
         const fits = run === m.length || (ch === '*' && run > m.length && run <= 3)
-        if (fits && k > from && !/\s/.test(text[k - 1]!)) {
+        const wordAfter = ch === '_' && k + run < text.length && WORDY.test(text[k + run]!)
+        if (fits && !wordAfter && k > from && !/\s/.test(text[k - 1]!)) {
           /* For a longer run, the marker closes at its end (`**a *b***`: the `*` closes first). */
           return k + run - m.length
         }
@@ -218,5 +230,5 @@ export function codeBlocks(marks: Marks, from = 0, to = marks.style.length): [nu
 
 /** Whether the text could hold any formatting (a quick check before parsing). */
 export function mayHaveMarks(text: string): boolean {
-  return /[*~`]/.test(text)
+  return /[*~_`]/.test(text)
 }
