@@ -148,7 +148,8 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
   /*
    * Scrolling. Into view, it starts muted unless autoplay is off. Out of
    * view, it pauses, unless "Pop out when scrolled away" is on and it's a
-   * video you chose to watch (pressed play, or turned the sound on): then it
+   * video you chose to watch (pressed play, or turned the sound on) and it
+   * isn't muted (sound turned on and off again, or played muted): then it
    * pops out into Zenith's floating window and keeps playing, and goes
    * back into its post when the post comes back into view. Only one
    * pops out like this at a time. Watched on the video's place in the post,
@@ -188,7 +189,7 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
             void el.play().catch(() => {})
           })
         } else if (!po.active() && document.pictureInPictureElement !== el && !el.paused) {
-          const keep = settings.popOutOnScroll && chosen && !props.gif
+          const keep = settings.popOutOnScroll && chosen && !props.gif && !el.muted && el.volume > 0
           if (keep && ratio < 0.3) {
             poppedOne?.()
             autoPopped = true
