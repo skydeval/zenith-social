@@ -180,7 +180,15 @@ function fromDecision(d: ModerationDecision, context: 'contentList' | 'contentVi
 export function moderatePostView(read: PostView, context: 'list' | 'view'): Decision {
   /* With the mutes and blocks you made since it was read, so it changes as you make them. */
   const author = withLiveViewer(read.author)
-  const post = author === read.author ? read : {...read, author}
+  const live = author === read.author ? read : {...read, author}
+  /*
+   * Judged on its own: a quote of a muted or blocked account, a post you hid,
+   * or a muted word only in the quoted text covers the quote card (Embed's
+   * own decision), never the post around it. The SDK would fold those into
+   * this post's decision and drop it from lists. Its own media stays judged:
+   * the SDK reads that from the record, not the view's embed.
+   */
+  const post = isQuoteView(live.embed) ? {...live, embed: undefined} : live
   const opts = moderationOpts()
   const ruled = opts ? fromDecision(moderatePost(post as never, opts), context === 'list' ? 'contentList' : 'contentView') : fallback(post.labels, post.author)
   /* A post you unhid shows, labels and all, unless its cover can't be lifted. */
@@ -188,6 +196,11 @@ export function moderatePostView(read: PostView, context: 'list' | 'view'): Deci
   /* An Umbrae block either way drops their posts from lists, as a public block does (the AppView can't know of it). */
   if (context === 'list' && !d.filter && umbraeWalled(post.author.did)) return {...d, filter: true}
   return d
+}
+
+function isQuoteView(embed: unknown): boolean {
+  const t = (embed as {$type?: string} | undefined)?.$type
+  return t === 'app.bsky.embed.record#view' || t === 'app.bsky.embed.recordWithMedia#view'
 }
 
 /** An Umbrae block between you and `did`, either way (public blocks are the AppView's to apply). */

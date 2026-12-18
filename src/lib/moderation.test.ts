@@ -3,7 +3,7 @@ import {afterEach, describe, expect, it} from 'vitest'
 
 import {setModerationOptsForTests} from '../horizon/moderation'
 import type {PostView} from '../types'
-import {moderatePostView} from './moderation'
+import {moderatePostView, moderateQuoted} from './moderation'
 
 const ME = 'did:plc:me'
 
@@ -83,5 +83,64 @@ describe('moderation decisions', () => {
     setModerationOptsForTests(opts({adultContentEnabled: false}))
     const d = moderatePostView(post({labels: [label('porn')]}), 'list')
     expect(d.filter || d.blur || d.blurMedia).toBe(true)
+  })
+})
+
+describe('quote posts are judged on their own', () => {
+  const now = () => new Date().toISOString()
+  const quoted = (author: Record<string, unknown>, text = 'the quoted post') => ({
+    $type: 'app.bsky.embed.record#viewRecord',
+    uri: 'at://did:plc:other/app.bsky.feed.post/q1',
+    cid: 'cidq',
+    author: {did: 'did:plc:other', handle: 'other.test', ...author},
+    value: {text, createdAt: now(), $type: 'app.bsky.feed.post'},
+    indexedAt: now(),
+    labels: [],
+  })
+  const quoting = (record: unknown, withMedia = false) =>
+    post({
+      embed: (withMedia
+        ? {$type: 'app.bsky.embed.recordWithMedia#view', record: {record}, media: {$type: 'app.bsky.embed.images#view', images: []}}
+        : {$type: 'app.bsky.embed.record#view', record}) as never,
+    })
+
+  it('shows a quote of a muted account, and covers only the quote card', () => {
+    setModerationOptsForTests(opts())
+    const q = quoted({viewer: {muted: true}})
+    for (const withMedia of [false, true]) {
+      expect(moderatePostView(quoting(q, withMedia), 'list')).toMatchObject({filter: false, blur: false})
+    }
+    expect(moderateQuoted(q as never).blur).toBe(true)
+  })
+
+  it('shows a quote of an account you block, or that blocks you', () => {
+    setModerationOptsForTests(opts())
+    const blocked = {$type: 'app.bsky.embed.record#viewBlocked', uri: 'at://did:plc:other/app.bsky.feed.post/q1', blocked: true, author: {did: 'did:plc:other', viewer: {blocking: 'at://x'}}}
+    expect(moderatePostView(quoting(blocked), 'list')).toMatchObject({filter: false, blur: false})
+    expect(moderatePostView(quoting(quoted({viewer: {blockedBy: true}})), 'list')).toMatchObject({filter: false, blur: false})
+  })
+
+  it('shows a quote of a post you hid, and covers only the quote card', () => {
+    const q = quoted({viewer: {}})
+    setModerationOptsForTests(opts({hiddenPosts: [q.uri as never]}))
+    expect(moderatePostView(quoting(q), 'list')).toMatchObject({filter: false, blur: false})
+    expect(moderateQuoted(q as never).blur).toBe(true)
+  })
+
+  it('a muted word only in the quoted text covers only the quote card', () => {
+    setModerationOptsForTests(opts({mutedWords: [{value: 'spoiler', targets: ['content'], actorTarget: 'all'} as never]}))
+    const q = quoted({viewer: {}}, 'big spoiler here')
+    expect(moderatePostView(quoting(q), 'list')).toMatchObject({filter: false, blur: false})
+    expect(moderateQuoted(q as never).blur).toBe(true)
+  })
+
+  it('still covers the quoting post for its own muted word or its muted author', () => {
+    setModerationOptsForTests(opts({mutedWords: [{value: 'spoiler', targets: ['content'], actorTarget: 'all'} as never]}))
+    const own = quoting(quoted({viewer: {}}))
+    own.record = {text: 'a spoiler of mine', createdAt: now(), $type: 'app.bsky.feed.post'} as never
+    const d = moderatePostView(own, 'list')
+    expect(d.filter || d.blur).toBe(true)
+    const mutedAuthor = {...quoting(quoted({viewer: {}})), author: {did: 'did:plc:author', handle: 'author.test', viewer: {muted: true}} as never}
+    expect(moderatePostView(mutedAuthor, 'list').filter).toBe(true)
   })
 })
