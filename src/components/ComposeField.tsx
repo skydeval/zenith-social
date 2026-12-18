@@ -2,7 +2,7 @@ import {createMemo, createSignal, createUniqueId, For, onCleanup, Show, type JSX
 
 import {app} from '../lexicons'
 import {highlightPieces} from '../lib/compose-highlight'
-import {BOLD, CODE, CODEBLOCK, ITALIC, STRIKE, UNDERLINE} from '../lib/marks'
+import {BOLD, CODE, CODEBLOCK, ITALIC, STRIKE} from '../lib/marks'
 import {suggestActors} from '../lib/handle-query'
 import {mentionAt} from '../lib/mention-query'
 import {displayName} from '../lib/paths'
@@ -52,7 +52,6 @@ export function ComposeField(props: {
                   'cf-over': !!p.over,
                   'cf-bold': !!(p.style! & BOLD),
                   'cf-strike': !!(p.style! & STRIKE),
-                  'cf-under': !!(p.style! & UNDERLINE),
                   'cf-code': !!(p.style! & CODE),
                   'cf-codeblock': !!(p.style! & CODEBLOCK),
                 }}

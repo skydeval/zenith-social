@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {BOLD, CODE, CODEBLOCK, codeBlocks, ITALIC, markRuns, parseMarks, STRIKE, UNDERLINE} from './marks'
+import {BOLD, CODE, CODEBLOCK, codeBlocks, ITALIC, markRuns, parseMarks, STRIKE} from './marks'
 
 const runs = (text: string, opaque?: Uint8Array) => markRuns(text, parseMarks(text, opaque), 0, text.length)
 
@@ -13,17 +13,17 @@ describe('text formatting', () => {
     expect(runs('`b`')).toEqual([{text: 'b', style: CODE}])
   })
 
-  it('underlines with _ and __, never inside a word', () => {
-    expect(runs('the labs _know_.')).toEqual([{text: 'the labs ', style: 0}, {text: 'know', style: UNDERLINE}, {text: '.', style: 0}])
-    expect(runs('__b__')).toEqual([{text: 'b', style: UNDERLINE}])
-    expect(runs('_two words_')).toEqual([{text: 'two words', style: UNDERLINE}])
+  it('reads _ as italic too, never inside a word', () => {
+    expect(runs('the labs _know_.')).toEqual([{text: 'the labs ', style: 0}, {text: 'know', style: ITALIC}, {text: '.', style: 0}])
+    expect(runs('_two words_')).toEqual([{text: 'two words', style: ITALIC}])
     expect(runs('snake_case_name')).toEqual([{text: 'snake_case_name', style: 0}])
     expect(runs('a _b_c d')).toEqual([{text: 'a _b_c d', style: 0}])
-    expect(runs('x_y _z_')).toEqual([{text: 'x_y ', style: 0}, {text: 'z', style: UNDERLINE}])
+    expect(runs('x_y _z_')).toEqual([{text: 'x_y ', style: 0}, {text: 'z', style: ITALIC}])
     expect(runs('_ a _')).toEqual([{text: '_ a _', style: 0}])
+    expect(runs('__a__')).toEqual([{text: '__a__', style: 0}])
     expect(runs('\\_a_')).toEqual([{text: '_a_', style: 0}])
-    expect(runs('*_a_*')).toEqual([{text: 'a', style: ITALIC | UNDERLINE}])
-    expect(runs('~~_a_~~')).toEqual([{text: 'a', style: STRIKE | UNDERLINE}])
+    expect(runs('**_a_**')).toEqual([{text: 'a', style: BOLD | ITALIC}])
+    expect(runs('~~_a_~~')).toEqual([{text: 'a', style: STRIKE | ITALIC}])
   })
 
   it('nests', () => {

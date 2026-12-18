@@ -1,7 +1,7 @@
 /*
  * Text formatting written into a post's text, read as it's shown:
- * *italic*, **bold**, ***bold italic***, ~~strikethrough~~, _underline_ (or
- * __underline__), `code`, and
+ * *italic* (or _italic_), **bold**, ***bold italic***, ~~strikethrough~~,
+ * `code`, and
  * code blocks between ``` (a language word may follow the opening ```, on
  * its line, and isn't shown).
  * The markers stay in the post (other apps show them as typed); here they're
@@ -17,7 +17,6 @@ export const STRIKE = 4
 export const CODE = 8
 /** A code block (```); its own block, with nothing else inside. */
 export const CODEBLOCK = 16
-export const UNDERLINE = 32
 
 export type Marks = {
   /** Per UTF-16 unit: the styles on it. */
@@ -32,9 +31,8 @@ const MARKERS: [string, number][] = [
   ['***', ITALIC | BOLD],
   ['**', BOLD],
   ['~~', STRIKE],
-  ['__', UNDERLINE],
   ['*', ITALIC],
-  ['_', UNDERLINE],
+  ['_', ITALIC],
 ]
 const MARK_CHARS = new Set(['*', '~', '_', '`', '\\'])
 /* A letter or digit: an underscore next to one on the outside is part of a word, not a marker. */

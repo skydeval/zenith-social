@@ -1883,8 +1883,6 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .cf-bold { -webkit-text-stroke: 0.03em currentColor; }
 .cf-italic { display: inline-block; transform: skewX(-11deg); }
 .cf-strike, .cf-strike .cf-italic { text-decoration: line-through; }
-.cf-under, .cf-under .cf-italic { text-decoration: underline; }
-.cf-strike.cf-under, .cf-strike.cf-under .cf-italic { text-decoration: underline line-through; }
 .cf-code, .cf-codeblock { background: color-mix(in srgb, var(--fg) 12%, var(--bg)); border-radius: 3px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 18%, var(--bg)); }
 .cf-over { background: color-mix(in srgb, var(--danger) 28%, transparent); border-radius: 3px; }
 .mention-list { right: auto; width: min(280px, 100%); max-height: 360px; cursor: pointer; }
