@@ -57,7 +57,7 @@ export function MediaGrid(props: {feed: Feed; kind: 'images' | 'videos'; label: 
   useColumnRefresher({
     run: () => {
       scroll.scrollTo(0)
-      void props.feed.refresh()
+      return props.feed.refresh()
     },
     busy: () => props.feed.loading(),
   })

@@ -27,6 +27,7 @@ import {labelNameFor} from '../lib/moderation'
 import {appealSummary, enforcementHeading, reasonLabel, recordSnapshotText, reportStatusLabel, standingLabel, subjectKind, subjectKindName, subjectOwner, subjectStatusLabels} from '../lib/mod-inbox-labels'
 import {postPath, profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
+import {keptSignal} from '../state/scroll-root'
 import {accountLabel} from '../state/handles'
 import {showError, showMessage} from '../state/interactions'
 import {inboxUnreadCounts, refreshInboxUnread, seeInbox} from '../state/mod-inbox'
@@ -96,6 +97,8 @@ function postPreview(uri: string): Promise<PostView | undefined> {
         )
       : Promise.resolve(undefined)
     previews.set(uri, hit)
+    /* A minute, so reading the inbox again reads the posts again too. */
+    setTimeout(() => previews.delete(uri), 60_000)
   }
   return hit
 }
@@ -148,7 +151,7 @@ const when = (iso: string) => new Date(iso).toLocaleString(undefined, {dateStyle
 export function ModInbox() {
   const {bridge} = useApp()
   setScreenTitle('Moderation inbox')
-  const [part, setPart] = createSignal<'reports' | 'account'>('reports')
+  const [part, setPart] = keptSignal<'reports' | 'account'>('inbox-part', 'reports')
   const unread = inboxUnreadCounts
   /* Opening a part marks it seen; the shield's count follows. */
   createEffect(on(part, (p) => void seeInbox(p)))

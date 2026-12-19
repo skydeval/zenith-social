@@ -27,7 +27,7 @@ import {AT_TOP_PX, countNew, keepGroupKeys, mergeFresh, seenMark} from '../lib/n
 import {ago, fullDate, now} from '../lib/time'
 import {useApp} from '../state/api-context'
 import {openInDeck} from '../state/deck'
-import {useScrollRoot} from '../state/scroll-root'
+import {usePullRefresher, useScrollRoot} from '../state/scroll-root'
 import {clearUnread, notificationsRefreshAsked, refreshUnread, totalUnread, unreadByKind, watchUnread} from '../state/unread'
 import {nextShowNewColour, showNewColour} from '../state/backdrop-colours'
 import {lookupPost} from '../state/post-lookup'
@@ -573,6 +573,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
     }
   }
   createEffect(on(notificationsRefreshAsked, () => void refreshNow(), {defer: true}))
+  usePullRefresher({run: refreshNow, busy: () => false})
 
   const timer = setInterval(() => {
     void check()

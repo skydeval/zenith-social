@@ -168,7 +168,7 @@ export function FeedList(props: {feed: Feed; label: string; empty?: string; live
       if (el) el.scrollTo({top: 0, behavior: scrollBehavior()})
       else scroll.scrollTo(0)
       setFresh(undefined)
-      void props.feed.refresh()
+      return props.feed.refresh()
     },
     busy: () => props.feed.loading(),
   })

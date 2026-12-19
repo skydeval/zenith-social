@@ -64,6 +64,7 @@ import {isGuest} from '../state/guest'
 import {LayerTitle, setTabPage} from '../state/titles'
 import {openContextMenu} from './ContextMenuHost'
 import {Menu, type MenuItem} from './Menu'
+import {PullToRefresh} from './PullToRefresh'
 import {FeedbackDialog} from './FeedbackDialog'
 import {FeedHeader, type Generator} from './FeedHeader'
 import {FeedList} from './FeedList'
@@ -761,7 +762,7 @@ function pauseMediaIn(layer: HTMLElement) {
  * place (hidden, not removed), and a column that's moved gets its scroll
  * back. `enter`: it slides in when it opens.
  */
-function Layer(props: {index: () => number; under: boolean; enter?: boolean; onTitle: (t: string | undefined) => void; children: JSX.Element}) {
+function Layer(props: {index: () => number; under: boolean; /** Pulled down, it refreshes (a phone's pages). */ pull?: boolean; enter?: boolean; onTitle: (t: string | undefined) => void; children: JSX.Element}) {
   let el: HTMLDivElement | undefined
   let top = 0
   /* Hidden only once it has finished sliding under. */
@@ -817,7 +818,11 @@ function Layer(props: {index: () => number; under: boolean; enter?: boolean; onT
     <div class="col-layer" classList={{under: hidden()}} ref={el} inert={props.under} onScroll={() => (top = el!.scrollTop)}>
       <ScrollRoot.Provider value={() => el}>
         <LayerSettled.Provider value={settled}>
-          <LayerTitle.Provider value={props.onTitle}>{props.children}</LayerTitle.Provider>
+          <LayerTitle.Provider value={props.onTitle}>
+            <Show when={props.pull} fallback={props.children}>
+              <PullToRefresh layer={() => el}>{props.children}</PullToRefresh>
+            </Show>
+          </LayerTitle.Provider>
         </LayerSettled.Provider>
       </ScrollRoot.Provider>
     </div>
@@ -1280,7 +1285,7 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
         <InColumnRoute.Provider value={keepIn ? (path: string) => push({kind: 'route', path}) : undefined}>
         <PostOpener.Provider value={isPage ? undefined : openPost}>
           <ColumnRefresh.Provider value={setRefresher}>
-          <Layer index={props.index} under={shown() > 0} onTitle={titleSetter('base')}>
+          <Layer index={props.index} under={shown() > 0} pull={props.phone} onTitle={titleSetter('base')}>
             <Switch>
               <Match when={isPage}>{props.page()}</Match>
               <Match when={props.slot.kind === 'following'}>
@@ -1341,7 +1346,7 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
           </ColumnRefresh.Provider>
           <For each={stack()}>
             {(v, i) => (
-              <Layer index={props.index} under={i() < shown() - 1} onTitle={titleSetter(String(v.id))}>
+              <Layer index={props.index} under={i() < shown() - 1} pull={props.phone} onTitle={titleSetter(String(v.id))}>
                 <Switch>
                   <Match when={v.kind === 'post'}>
                     <PostView uri={(v as {uri: string}).uri} />

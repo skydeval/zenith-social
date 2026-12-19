@@ -12,6 +12,7 @@ import {RichText} from '../components/RichText'
 import {app} from '../lexicons'
 import {displayName, profilePath, starterPackPath, readableLink} from '../lib/paths'
 import {useApp} from '../state/api-context'
+import {keptSignal} from '../state/scroll-root'
 import {markFollowed} from '../state/follows'
 import {listFeed} from '../state/home'
 import {showError, showMessage} from '../state/interactions'
@@ -69,7 +70,7 @@ export function StarterPack() {
       return r.starterPack
     },
   )
-  const [tab, setTab] = createSignal<Tab>()
+  const [tab, setTab] = keptSignal<Tab | undefined>('pack-tab', undefined)
   const [following, setFollowing] = createSignal(false)
   const [reporting, setReporting] = createSignal(false)
   const p = () => (pack.error ? undefined : pack())

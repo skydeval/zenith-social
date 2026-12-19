@@ -38,6 +38,7 @@ import {systemText, type SystemData} from '../lib/chat-system'
 import {displayName, profilePath} from '../lib/paths'
 import {ago, fullDate, now} from '../lib/time'
 import {useApp} from '../state/api-context'
+import {usePullRefresher} from '../state/scroll-root'
 import {showError, showMessage} from '../state/interactions'
 import type {EmbedView, PostView, ProfileBasic} from '../types'
 import {setScreenTitle} from '../state/titles'
@@ -119,6 +120,7 @@ export function Messages(props: {inColumn?: boolean; open?: (convoId: string) =>
       setConvos((prev) => prev ?? [])
     }
   }
+  usePullRefresher({run: refetch, busy: () => false})
   createEffect(
     on(tab, () => {
       setConvos(undefined)
@@ -621,6 +623,15 @@ function OneConversation(props: {convoId: string; inColumn: boolean; onLeave?: (
     setOlder(r.cursor)
   }
   onMount(() => void loadLatest(true))
+  /* In place, so what's being written stays. The chat itself is swapped in when it comes: a refetch would take it off the page meanwhile. */
+  usePullRefresher({
+    run: () =>
+      Promise.all([
+        loadLatest(),
+        convoRead.error ? refetchConvo() : getConvo(bridge, convoId()).then((c) => void setConvo(c), () => undefined),
+      ]),
+    busy: () => false,
+  })
   /*
    * Pinned to the end while you read there: when the list grows (a message
    * arrives, a picture or post preview finishes loading), it stays at the

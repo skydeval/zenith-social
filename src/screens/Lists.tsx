@@ -26,6 +26,7 @@ import {app, com} from '../lexicons'
 import {displayName, profilePath} from '../lib/paths'
 import {accountPrefs} from '../state/account-prefs'
 import {useApp} from '../state/api-context'
+import {keptSignal} from '../state/scroll-root'
 import {listFeed} from '../state/home'
 import {showError, showMessage} from '../state/interactions'
 import {addSavedFeed, feedPath, listUri} from '../state/saved-feeds'
@@ -479,7 +480,7 @@ export function ListScreen() {
   })
   const l = () => (list.error ? undefined : list())
   const owner = () => l()?.creator.did === c.did
-  const [tab, setTab] = createSignal<'posts' | 'people'>('posts')
+  const [tab, setTab] = keptSignal<'posts' | 'people'>('list-tab', 'posts')
   const uid = createUniqueId()
   const titleId = `${uid}-title`
   const panelId = `${uid}-panel`

@@ -29,6 +29,7 @@ import {app} from '../lexicons'
 import {focusAfter, neighbourOf} from '../lib/focus'
 import {displayName, profilePath} from '../lib/paths'
 import {useApp} from '../state/api-context'
+import {keptSignal} from '../state/scroll-root'
 import {createFeed} from '../state/feed'
 import {showError, showMessage} from '../state/interactions'
 import {setScreenTitle} from '../state/titles'
@@ -234,7 +235,7 @@ export function CommunityScreen() {
   const [detail, setDetail] = createSignal<CommunityDetail>()
   const [error, setError] = createSignal<string>()
   const [busy, setBusy] = createSignal(false)
-  const [tab, setTab] = createSignal<Tab>('posts')
+  const [tab, setTab] = keptSignal<Tab>('community-tab', 'posts')
   const [confirmLeave, setConfirmLeave] = createSignal(false)
 
   const load = async () => {

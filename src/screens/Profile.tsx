@@ -36,6 +36,7 @@ import {fetchProfileAlt} from '#/horizon/profile-alt/query'
 import {displayName, profilePath} from '../lib/paths'
 import {count} from '../lib/time'
 import {useApp} from '../state/api-context'
+import {usePullAlso, usePullRefresher} from '../state/scroll-root'
 import {followerCount} from '../state/follows'
 import {profileFeed, revealKryphocronFeed, revealProfileFeed} from '../state/home'
 import {setScreenTitle} from '../state/titles'
@@ -104,7 +105,7 @@ export function Profile(props: {actor?: string}) {
       })
     }
   }
-  const [profile, {mutate}] = createResource(actor, readProfile)
+  const [profile, {mutate, refetch: readAfresh}] = createResource(actor, readProfile)
   /* A profile that can't be read: why (taken down, suspended, deactivated, deleted, no such handle), and its handle. */
   const [gone] = createResource(
     () => (profile.error ? {e: profile.error as unknown, a: actor().replace(/^@/, '')} : undefined),
@@ -131,6 +132,11 @@ export function Profile(props: {actor?: string}) {
       /* Keep what's shown; the next read tries again. */
     }
   }
+  /* Pulled down: the header is read again with whatever's under it; a feed does its own part, and the other tabs' lists start afresh. */
+  const [round, setRound] = createSignal(0)
+  usePullRefresher({run: () => void setRound((n) => n + 1), busy: () => false})
+  /* One that couldn't be read starts over: there's nothing on screen to keep. */
+  usePullAlso(() => (profile.error ? readAfresh() : refetch()))
   /* Editing in place: which part it opens on. */
   const [editing, setEditingNow] = createSignal<false | 'profile' | 'plurality' | 'front' | 'umbrae'>(false)
   /* Ids unique to this profile (a deck can show several). */
@@ -672,8 +678,8 @@ export function Profile(props: {actor?: string}) {
               <>
                 <Show when={revealed() || ((selected() !== 'lists' || ((p().associated ?? {}) as {lists?: number}).lists) && (selected() !== 'starterpacks' || ((p().associated ?? {}) as {starterPacks?: number}).starterPacks))}>
                   {/* One per tab: switching between Feeds, Starter Packs and Lists starts the list afresh. */}
-                  <Show when={selected() as CollectionTab} keyed>
-                    {(kind) => <ProfileCollection kind={kind} did={p().did} signedOut={!!revealed()} />}
+                  <Show when={`${selected()}:${round()}`} keyed>
+                    {(_) => <ProfileCollection kind={untrack(selected) as CollectionTab} did={p().did} signedOut={!!revealed()} />}
                   </Show>
                 </Show>
                 <Show when={selected() === 'starterpacks'}>

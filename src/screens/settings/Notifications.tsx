@@ -11,6 +11,7 @@ import {Choice, Group, LinkRows, SettingsPage, Toggle} from '../../components/se
 import {umbraeAvailable} from '../../horizon/umbrae'
 import {app, chat} from '../../lexicons'
 import {useApp} from '../../state/api-context'
+import {keptSignal} from '../../state/scroll-root'
 
 /*
  * Notification settings: for each kind, in-app and push, and
@@ -265,7 +266,7 @@ type NotifTab = 'public' | 'kryphocron' | 'umbrae'
 
 export function NotificationSettings() {
   const {bridge} = useApp()
-  const [tab, setTab] = createSignal<NotifTab>('public')
+  const [tab, setTab] = keptSignal<NotifTab>('notif-settings-tab', 'public')
   const tabs = () =>
     [
       {value: 'public' as const, label: 'Public'},

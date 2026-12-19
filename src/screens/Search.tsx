@@ -13,6 +13,7 @@ import {editSaved} from '../lib/settings-edits'
 import type {SavedFeed} from '../types'
 import {accountPrefs} from '../state/account-prefs'
 import {useApp} from '../state/api-context'
+import {usePullRefresher} from '../state/scroll-root'
 import {showError} from '../state/interactions'
 import {addSavedFeed, feedPath, writeSavedFeeds} from '../state/saved-feeds'
 import type {ProfileBasic, ProfileDetailed} from '../types'
@@ -202,6 +203,9 @@ export function Search(props: {inColumn?: boolean}) {
     )
   })
 
+  /* Pulled down: what's under the search box is read again (posts do it themselves), never what's typed in it. */
+  const [round, setRound] = createSignal({n: 0})
+  usePullRefresher({run: () => setRound((r) => ({n: r.n + 1})), busy: () => false})
   /* Under the column's own title heading. */
   const titleId = createUniqueId()
   return (
@@ -320,8 +324,8 @@ export function Search(props: {inColumn?: boolean}) {
           </For>
         </nav>
         <Show when={tab() === 'feeds'}>
-          <Show when={q()} keyed>
-            {(query) => (
+          <Show when={q() ? {query: q(), round: round()} : undefined} keyed>
+            {({query}) => (
               <FeedResults
                 announce
                 label={`Feeds matching ${query}`}
@@ -336,8 +340,8 @@ export function Search(props: {inColumn?: boolean}) {
         <Show
           when={tab() !== 'people'}
           fallback={
-            <Show when={q()} keyed>
-              {(query) => <PeopleList label={`People matching ${query}`} load={(c) => searchPeople(bridge, query, c)} empty="No one found." />}
+            <Show when={q() ? {query: q(), round: round()} : undefined} keyed>
+              {({query}) => <PeopleList label={`People matching ${query}`} load={(c) => searchPeople(bridge, query, c)} empty="No one found." />}
             </Show>
           }
         >
@@ -346,7 +350,7 @@ export function Search(props: {inColumn?: boolean}) {
           </Show>
         </Show>
       </Show>
-      <Show when={!q()}>
+      <Show when={!q() && round()} keyed>
         <h3 class="explore-head">Suggested accounts</h3>
         <PeopleList
           label="Suggested accounts"
