@@ -1224,10 +1224,14 @@ a.tag:hover { text-decoration: underline; }
 .blocking-lists, .blocking-lists ul, .blocking-lists li, .blocking-lists a { font-size: inherit; }
 .blocking-lists a { text-decoration: none; }
 .blocking-lists a:hover, .blocking-lists a:focus-visible { text-decoration: underline; }
-/* A covered quote, and its note once shown: the reason with a Show / Hide pill, as a covered post's media has. */
-.quote-covered { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 10px 10px 14px; background: color-mix(in srgb, var(--fg) 6%, transparent); color: var(--muted); font-size: calc(0.875rem * var(--fs)); }
-.quote-cover-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -4px -4px 8px; padding: 6px 6px 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--fg) 6%, transparent); color: var(--muted); font-size: calc(0.875rem * var(--fs)); }
-.quote-covered .btn, .quote-cover-note .btn { flex: none; }
+/*
+ * A covered quote, and its note once shown: the reason with a Show / Hide
+ * pill. Both sit on the quote's own padding, so the pill stays in one place
+ * when it turns from Show to Hide.
+ */
+.quote-covered { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); font-size: calc(0.875rem * var(--fs)); }
+.quote-cover-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 8px; padding: 0 0 8px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: calc(0.875rem * var(--fs)); }
+.quote-covered .btn, .quote-cover-note .btn { flex: none; min-width: 4.5em; justify-content: center; text-align: center; }
 .quote-blocked { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .quote-blocked-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .quote-shown { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
