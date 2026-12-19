@@ -21,7 +21,7 @@ import {withLiveViewer} from '../state/viewer-overrides'
 import {pollOf} from '../horizon/polls'
 import {POLLS_ON} from '../lib/poll'
 import {PollCard} from './PollCard'
-import {setSettings, settings} from '../state/settings'
+import {settings} from '../state/settings'
 import {freshPost, notePost} from '../state/post-fresh'
 import {isQuoted} from '../state/quoted'
 import {canPostKryphocron} from '../horizon/posting'
@@ -326,20 +326,6 @@ export function PostCard(rawProps: {
               }}
             >
               Show<span class="sr"> post</span>
-            </button>
-            {/* For good: off your hidden posts, and shown over the rule that covered it. */}
-            <button
-              type="button"
-              class="btn"
-              onClick={() => {
-                const uri = props.post.uri
-                setSettings('hiddenPosts', (list) => list.filter((u) => u !== uri))
-                setSettings('unhiddenPosts', (list) => (list.includes(uri) ? list : [...list, uri]))
-                showMessage('Post unhidden')
-                focusAfter(() => articleEl)
-              }}
-            >
-              Unhide post
             </button>
           </Show>
           {/* An account you blocked: undo it here, as its menu would (the cover has none). */}

@@ -225,6 +225,17 @@ export function PostMenu(props: {post: PostView; onEdit?: () => void; feedContex
     /* For members of a labeler's team: moderate it straight through the moderation service (ModerateDialog). */
     {needsAccount: true, label: 'Moderate', hidden: !canModerate(), onSelect: () => setModerating(true)},
     {needsAccount: true, label: isReply() ? 'Hide reply for me' : 'Hide post for me', hidden: isAuthor() || settings.hiddenPosts.includes(p().uri), onSelect: () => setConfirm('hide')},
+    /* Its undo: one you hid comes back. */
+    {
+      needsAccount: true,
+      label: isReply() ? 'Unhide reply for me' : 'Unhide post for me',
+      hidden: !settings.hiddenPosts.includes(p().uri),
+      onSelect: () => {
+        const uri = p().uri
+        setSettings('hiddenPosts', (list) => list.filter((u) => u !== uri))
+        showMessage(isReply() ? 'Reply unhidden' : 'Post unhidden')
+      },
+    },
     {
       needsAccount: true,
       label: isReplyHidden(p().uri) ? 'Show reply for everyone' : 'Hide reply for everyone',
