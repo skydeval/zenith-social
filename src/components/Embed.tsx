@@ -300,6 +300,12 @@ function QuoteBody(props: {record: EmbeddedRecord; depth: number; noLink?: boole
   }
   return (
     <Show
+      /*
+       * Keyed: what's inside gets the record itself, not the Show's accessor.
+       * Covering it again unmounts a video whose cleanup still reads it; through
+       * the accessor that threw ("stale value from <Show>") and the cover never came back.
+       */
+      keyed
       when={rec() && !covered() && rec()}
       fallback={
         <Show
@@ -311,7 +317,7 @@ function QuoteBody(props: {record: EmbeddedRecord; depth: number; noLink?: boole
                 <Show when={!mod()?.noOverride}>
                   <button
                     type="button"
-                    class="linklike quote-cover-show"
+                    class="btn quote-cover-show"
                     ref={showBtn}
                     onClick={(e) => {
                       e.stopPropagation()
@@ -334,7 +340,8 @@ function QuoteBody(props: {record: EmbeddedRecord; depth: number; noLink?: boole
         </Show>
       }
     >
-      {(r) => {
+      {(rv) => {
+        const r = () => rv
         /* A quoted post's fronters, as on any post. */
         const fronters = usePostFronters(
           () => r().author.did,
@@ -349,7 +356,7 @@ function QuoteBody(props: {record: EmbeddedRecord; depth: number; noLink?: boole
               <span>{reasonText()}</span>
               <button
                 type="button"
-                class="linklike"
+                class="btn"
                 ref={hideBtn}
                 onClick={(e) => {
                   e.stopPropagation()
