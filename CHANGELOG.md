@@ -12,97 +12,41 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 - A video's controls go away as soon as you let go of the volume slider,
   instead of staying up until you clicked somewhere else.
 
-## [0.3.61] - 2026-12-15
-
-### Changed
-
-- Editing posts needs an account at least a week old, as on Bluesky.
-
-## [0.3.60] - 2026-12-15
-
-### Fixed
-
-- Editing a post keeps its links, mentions and tags, which Bluesky needs to
-  accept the edit. Adding a new one, or taking one out, now says so before
-  saving, instead of the edit quietly not showing on Bluesky.
-
-## [0.3.55] - 2026-12-15
-
-### Fixed
-
-- An account verified by both Bluesky and Horizon shows both badges,
-  instead of only Horizon's.
-
-## [0.3.54] - 2026-12-15
+## [0.3.50–0.3.61] - 2026-12-15
 
 ### Added
 
 - Poll notifications: when your poll gets votes, when a poll you made or
   voted on is ending within the hour, and when it has ended. Votes are
   never shown with who cast them.
-
-## [0.3.53] - 2026-12-15
-
-### Added
-
 - Thread and post columns have a refresh button, like feed columns, to
   load new replies straight away.
-
-## [0.3.52] - 2026-12-15
-
-### Added
-
 - A link to a post with a poll shows the poll in its preview in Discord
   and other chat apps: the results when everyone can see them, otherwise
   the choices and when the results show.
-
-### Fixed
-
-- In a thread, the first post's poll and picture layout sit under the
-  first post, instead of after the whole thread.
-
-## [0.3.51] - 2026-12-15
-
-### Added
-
 - A poll can have a question when you make it, not only when you edit
   it, with its choices labelled below.
-
-## [0.3.50] - 2026-12-15
-
-### Added
-
 - Every account can vote on polls. With spaces, your vote is kept
   private in your account's spaces. Without spaces, it goes in your
   account for anyone to see, and the poll says so before you vote; once
   your account gets spaces, Zenith Social moves those votes there. Polls
   in kryphocron and Umbrae posts need spaces to vote.
 
-## [0.3.47] - 2026-12-14
+### Changed
+
+- Editing posts needs an account at least a week old, as on Bluesky.
 
 ### Fixed
 
-- Changing your password in Settings › Account works again. Asking for
-  the code failed with "DPoP requests cannot be proxied" for accounts on
-  Bluesky's servers.
+- Editing a post keeps its links, mentions and tags, which Bluesky needs to
+  accept the edit. Adding a new one, or taking one out, now says so before
+  saving, instead of the edit quietly not showing on Bluesky.
+- An account verified by both Bluesky and Horizon shows both badges,
+  instead of only Horizon's.
+- In a thread, the first post's poll and picture layout sit under the
+  first post, instead of after the whole thread.
 
-## [0.3.46] - 2026-12-14
-
-### Changed
-
-- Toasts are quick and have no close button. "Your post was sent" with
-  View shows for two seconds, and errors for one. Confirmations of
-  things you can already see, like blocking someone or copying a link,
-  no longer show a toast at all (screen readers still hear them).
-
-## [0.3.45] - 2026-12-14
-
-### Changed
-
-- A link preview for a suspended account's post or profile now just says
-  who suspended the account.
-
-## [0.3.43] - 2026-12-14
+## [0.3.42–0.3.47] - 2026-12-14
 
 ### Added
 
@@ -118,18 +62,25 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ### Changed
 
+- Toasts are quick and have no close button. "Your post was sent" with
+  View shows for two seconds, and errors for one. Confirmations of
+  things you can already see, like blocking someone or copying a link,
+  no longer show a toast at all (screen readers still hear them).
+- A link preview for a suspended account's post or profile now just says
+  who suspended the account.
 - When a link preview shows a post or profile from an account that
   Bluesky or its host has suspended, the preview now says so first.
 
-## [0.3.42] - 2026-12-14
-
 ### Fixed
 
+- Changing your password in Settings › Account works again. Asking for
+  the code failed with "DPoP requests cannot be proxied" for accounts on
+  Bluesky's servers.
 - A link to a post or profile that Bluesky has taken down, but that
   Zenith Social still shows, gets its preview in Discord and other chat
   apps again, instead of "This post may have been deleted".
 
-## [0.3.41] - 2026-12-13
+## [0.3.39–0.3.41] - 2026-12-13
 
 ### Added
 
@@ -138,21 +89,11 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   were no blocks. Buttons keeps blocked posts as placeholders, so you can
   see where a block is, each with its own Reveal (Moderation) button to
   show that one post, read-only. One or the other can be on at a time.
-
-## [0.3.40] - 2026-12-13
-
-### Added
-
 - "Open a new column?" next to Post. Left unticked, as it starts, the
   composer closes once you post and everything stays where it is, with
   "Your post was sent" and View; a reply shows in the thread it answers.
   Tick it to open your post in a new column, as before. Your choice is
   remembered on this device.
-
-## [0.3.39] - 2026-12-13
-
-### Added
-
 - While writing a thread you can add a post anywhere: the + under each
   post adds a new one straight after it. Each post shows where it sits
   in the thread (2/5).
@@ -166,14 +107,7 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 - "Remove post" is now "Delete". Deleting a post with something in it
   asks first, and says the rest of the thread stays.
 
-## [0.3.38] - 2026-12-12
-
-### Fixed
-
-- In dialogs with a list of accounts or lists, the outline around the
-  item you're on is no longer cut off at the edge.
-
-## [0.3.37] - 2026-12-12
+## [0.3.26–0.3.38] - 2026-12-12
 
 ### Added
 
@@ -181,101 +115,59 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   profile lists which lists, each linking to the list. A blocked post of
   theirs in a thread says "Post from someone who blocks you through
   lists", with Show to see them.
-
-## [0.3.36] - 2026-12-12
-
-### Fixed
-
-- A post's column shows its author's handle instead of "Post by
-  @handle.invalid" when Bluesky couldn't confirm the handle.
-
-## [0.3.35] - 2026-12-12
+- Settings › Zenith › Posts: "Show when accounts joined" turns the
+  built-in "Joined" label on profiles and posts on or off. It's on unless
+  you turn it off.
+- Scroll grabbers: small marks in your accent colour at the top and bottom
+  of the gap between two columns (and between the menu and the first
+  column). They show the safe place to grab and drag the columns sideways
+  without picking up a column.
+- In "Reposted by", the reposter's name shows their hover card when you
+  point at it.
 
 ### Changed
 
 - The "Show when accounts joined" setting's description is shorter.
 
-## [0.3.34] - 2026-12-12
-
-### Added
-
-- Settings › Zenith › Posts: "Show when accounts joined" turns the
-  built-in "Joined" label on profiles and posts on or off. It's on unless
-  you turn it off.
-
-## [0.3.33] - 2026-12-12
-
-### Added
-
-- Scroll grabbers: small marks in your accent colour at the top and bottom
-  of the gap between two columns (and between the menu and the first
-  column). They show the safe place to grab and drag the columns sideways
-  without picking up a column.
-
 ### Fixed
 
+- In dialogs with a list of accounts or lists, the outline around the
+  item you're on is no longer cut off at the edge.
+- A post's column shows its author's handle instead of "Post by
+  @handle.invalid" when Bluesky couldn't confirm the handle.
 - Emoji in Favorites look the same as in their own category, in the
   picker's emoji style and at full size.
-
-## [0.3.32] - 2026-12-12
-
-### Fixed
-
 - An emoji added to Favorites keeps the skin tone you chose, and shows at
   the same size as the rest of the picker.
-
-## [0.3.31] - 2026-12-12
-
-### Fixed
-
 - A covered quote's label ("Covered: Muted account") stays the same size
   after you press Show.
-
-## [0.3.30] - 2026-12-12
-
-### Fixed
-
 - Editing a picture's alt text in the middle no longer sends the cursor to
   the end after each letter.
-
-## [0.3.29] - 2026-12-12
-
-### Fixed
-
 - Deselecting every member to post as the account alone now also clears
   who's fronting, so the next post no longer picks the last member again.
-
-## [0.3.28] - 2026-12-12
-
-### Fixed
-
 - Blocking someone in Umbrae now says what the block covers: your Umbrae
   posts, groups and profile. It no longer says they can't reply to you or
   mention you, since an Umbrae block doesn't reach your public posts on
   Bluesky (Zenith Social still hides those from you).
-
-## [0.3.27] - 2026-12-12
-
-### Added
-
-- In "Reposted by", the reposter's name shows their hover card when you
-  point at it.
-
-## [0.3.26] - 2026-12-12
-
-### Fixed
-
 - The moderation shield no longer shows a dot for old answers to Umbrae
   reports. Opening your reports on one device now clears it everywhere,
   including on your other devices.
 
-## [0.3.25] - 2026-12-11
+## [0.3.23–0.3.25] - 2026-12-11
 
 ### Added
 
 - A profile shows "Block list excepted" when that account subscribes to a
   block list you're on but follows you, so the list doesn't apply to you.
   Press it to see the lists.
+
+### Changed
+
+- The moderation shield shows a dot, not a number, when something in your
+  moderation inbox is new.
+- When something goes wrong drawing Zenith Social, the notice offers Switch
+  account (with more than one account signed in) beside Reload, and says
+  where it broke in Firefox too.
 
 ### Fixed
 
@@ -284,43 +176,15 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 - A blocked post in a thread says who blocked whom. A post hidden because
   of a block between other people in the thread no longer says the
   account blocked you.
-
-## [0.3.24] - 2026-12-11
-
-### Changed
-
-- The moderation shield shows a dot, not a number, when something in your
-  moderation inbox is new.
-
-### Fixed
-
 - The moderation shield's dot shows when a moderator answers your report
   without resolving it (acknowledging, commenting or escalating it), and
   when a moderator answers your report in an Umbrae group.
-
-## [0.3.23] - 2026-12-11
-
-### Fixed
-
 - Closing a column while its feed was still loading could stop the whole
   page with "Something went wrong"; it closes as it should.
 - A column that swaps one feed for another (a profile's tabs) keeps its
   refresh button.
 
-### Changed
-
-- When something goes wrong drawing Zenith Social, the notice offers Switch
-  account (with more than one account signed in) beside Reload, and says
-  where it broke in Firefox too.
-
-## [0.3.22] - 2026-12-10
-
-### Changed
-
-- The filters in Notifications stay on one line and scroll sideways when the
-  column is too narrow for them, by swiping, dragging or the scroll wheel.
-
-## [0.3.21] - 2026-12-10
+## [0.3.21–0.3.22] - 2026-12-10
 
 ### Added
 
@@ -330,9 +194,11 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ### Changed
 
+- The filters in Notifications stay on one line and scroll sideways when the
+  column is too narrow for them, by swiping, dragging or the scroll wheel.
 - Going to a post from Search finds it faster.
 
-## [0.3.20] - 2026-12-09
+## [0.3.17–0.3.20] - 2026-12-09
 
 ### Added
 
@@ -341,79 +207,30 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 ### Changed
 
 - A profile's picture grows and shrinks with its column, as the banner does.
-
-### Fixed
-
-- A column's menu is no longer covered by the column's own tabs.
-
-## [0.3.19] - 2026-12-09
-
-### Changed
-
 - A profile's picture sits inside its banner's bottom-left corner, larger,
   with the name starting right below the banner. The buttons share the name's
   row and move under it together in a narrow column.
 - Profile pictures everywhere are squares with barely rounded corners.
 - Thread lines are easier to see on light themes.
-
-## [0.3.18] - 2026-12-09
-
-### Changed
-
 - Your follows take priority over block and mute lists you subscribe to:
   a list never blocks or mutes someone you follow. Blocking or muting that
   person yourself still applies.
 
 ### Fixed
 
+- A column's menu is no longer covered by the column's own tabs.
 - A post written as members of your plural system names them again. The
   members chosen in the composer were dropped as it closed, so the post went
   out as the account alone and the front didn't change.
 - Videos loop from the start again; they stopped at the end.
 - A new chat message counts as unread while the chat is open in a window
   you've left, and the tab's title counts unread chat messages too.
-
-## [0.3.17] - 2026-12-09
-
-### Fixed
-
 - A link card keeps its picture when that site's player is turned off in
   External media (a YouTube link showed no thumbnail).
 - A profile's tabs scroll sideways with a mouse: drag them, or use the
   wheel over them, so every tab can be reached in a narrow column.
 
-## [0.3.16] - 2026-12-08
-
-### Changed
-
-- A block between you and a thread's original poster no longer stops you
-  replying to someone else further down that thread. Replying to someone
-  you've blocked, or who has blocked you, still isn't possible.
-
-## [0.3.14] - 2026-12-08
-
-### Fixed
-
-- On a phone, selecting text in a text box by double-tapping a word or
-  pressing and dragging keeps the selection and the keyboard. Text boxes on
-  a phone are the phone's own: its cut, copy and paste bar, never
-  Zenith Social's style menu (that's the Aa button).
-
-## [0.3.12] - 2026-12-08
-
-### Changed
-
-- A post's actions stay on one line. When big counts or a narrow column
-  leave no room, the numbers get a little smaller; if that's still not
-  enough, Save and then Share move into the post's ⋯ menu.
-- On a phone, Share is in the post's ⋯ menu.
-- The opened post's text is the same size as every other post's.
-
-### Fixed
-
-- On a hidden post, Show sits beside Unhide post.
-
-## [0.3.11] - 2026-12-08
+## [0.3.10–0.3.16] - 2026-12-08
 
 ### Added
 
@@ -421,8 +238,27 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   from its details: say why you think it was applied in error, and the
   appeal goes to the labeler that gave it.
 
+### Changed
+
+- A block between you and a thread's original poster no longer stops you
+  replying to someone else further down that thread. Replying to someone
+  you've blocked, or who has blocked you, still isn't possible.
+- A post's actions stay on one line. When big counts or a narrow column
+  leave no room, the numbers get a little smaller; if that's still not
+  enough, Save and then Share move into the post's ⋯ menu.
+- On a phone, Share is in the post's ⋯ menu.
+- The opened post's text is the same size as every other post's.
+- Hashtags in posts are the same size as the text around them, with a
+  squarer highlight and no underline until you hover. A hashtag that
+  doesn't fit at the end of a line moves to the next line whole.
+
 ### Fixed
 
+- On a phone, selecting text in a text box by double-tapping a word or
+  pressing and dragging keeps the selection and the keyboard. Text boxes on
+  a phone are the phone's own: its cut, copy and paste bar, never
+  Zenith Social's style menu (that's the Aa button).
+- On a hidden post, Show sits beside Unhide post.
 - After you reply with a thread of several posts, every one of them shows
   in its place in the thread, not only the last.
 - Menus opened from a post stay inside the column, clear of its scroll
@@ -431,25 +267,7 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 - For moderators using Reveal (Moderation): your own posts, and posts too
   new to have been read yet, are no longer read-only.
 
-## [0.3.10] - 2026-12-08
-
-### Changed
-
-- Hashtags in posts are the same size as the text around them, with a
-  squarer highlight and no underline until you hover. A hashtag that
-  doesn't fit at the end of a line moves to the next line whole.
-
-## [0.3.9] - 2026-12-07
-
-### Fixed
-
-- A column's scroll bar and the edge you drag to resize it no longer
-  overlap: the edge has its own strip beside the scroll bar.
-- In Chrome, Edge and Safari, the scroll bars in columns and the menu stay
-  full width and can be grabbed where they're drawn, even on systems whose
-  own scroll bars are thin overlays.
-
-## [0.3.8] - 2026-12-07
+## [0.3.4–0.3.9] - 2026-12-07
 
 ### Added
 
@@ -459,17 +277,6 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   Enter.
 - Every post in a thread you're writing can have its own pictures or GIF,
   each with its alt text.
-
-### Fixed
-
-- In a thread you're writing, the toolbar works on the post you're in:
-  pictures, GIFs, emoji, spoilers and text styles go there, not into the
-  first post. Every post shows its own character ring.
-
-## [0.3.7] - 2026-12-07
-
-### Added
-
 - Edit profile, for your profile and your Umbrae profile: frame a new
   banner or picture right where it shows, by dragging it, scrolling or
   pinching to zoom, or with the arrow keys and + and -. Drop an image file
@@ -478,76 +285,41 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ### Fixed
 
+- A column's scroll bar and the edge you drag to resize it no longer
+  overlap: the edge has its own strip beside the scroll bar.
+- In Chrome, Edge and Safari, the scroll bars in columns and the menu stay
+  full width and can be grabbed where they're drawn, even on systems whose
+  own scroll bars are thin overlays.
+- In a thread you're writing, the toolbar works on the post you're in:
+  pictures, GIFs, emoji, spoilers and text styles go there, not into the
+  first post. Every post shows its own character ring.
 - Your Umbrae profile's picture and banner show again when you open Edit
   profile later. They were saved, but weren't shown.
 - With Reveal (Moderation) on, posts by others that a blocked account
   reposted can be liked, reposted and replied to as usual.
 - Labels shown as colour alone keep their size when they wrap onto a
   second line, and screen readers say what they are.
-
-## [0.3.6] - 2026-12-07
-
-### Fixed
-
 - On a phone, Home always takes you to the Following feed itself, even
   with something open on it. Back still steps back the way you came.
 - With Reveal (Moderation) on, a thread is read as soon as you press or
   hover its post, so it opens at once.
-
-## [0.3.5] - 2026-12-07
-
-### Fixed
-
 - After you reply to a kryphocron post, the post you answered shows above
   your reply straight away, instead of reading as deleted for a moment.
 - With Reveal (Moderation) on, a post hidden by a block between two other
   people in a thread shows too.
-
-## [0.3.4] - 2026-12-07
-
-### Fixed
-
 - On a phone, tapping someone in the search suggestions opens them, not
   whoever was listed underneath.
 - On a phone, going to Search, Chats or your profile from another tab
   shows that page itself, not something left open on it earlier, so Back
   goes where you came from.
 
-## [0.3.3] - 2026-12-06
+## [0.2.44–0.3.3] - 2026-12-06
 
 ### Added
 
 - Links to IMDb titles and people get a card: the poster or photo, the
   name and year, what it is and who's in it. Zenith Social shows the poster
   upright, like a DVD case.
-
-### Fixed
-
-- Links written without `https://` (like `www.example.com`) get their card
-  too.
-- A reply you just sent replaces its stand-in as soon as the thread has it.
-- In chat, people whose accounts are blocked, deactivated or deleted show
-  their name again instead of `missing.invalid`, wherever it can still be
-  found.
-- The ALT badge on an attached picture or GIF stays plain once it has a
-  description.
-
-## [0.3.2] - 2026-12-06
-
-### Fixed
-
-- A profile's hover card opens almost at once, and at once for someone you
-  looked at a moment ago.
-- Every post in a thread you're writing gets its own link card. A card
-  stays until you remove it with its ✕, even if the link is taken out of
-  the text.
-- Removing a post from a thread you're writing asks first, when it has
-  something in it.
-
-## [0.3.0] - 2026-12-06
-
-### Added
-
 - **Moderate, with Cairn-Mod.** For members of a labeler's team on
   Cairn-Mod, Moderate in a post's or an account's menu shows what that
   labeler holds on it (labels in force, its status, open reports and the
@@ -562,11 +334,6 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
     profiles and quoted posts as though there were no blocks. It stays on
     until you turn it off, and flips in place.
   - Posts shown this way are read-only.
-
-## [0.2.44] - 2026-12-06
-
-### Added
-
 - **Edit your posts.** For five minutes after posting, Edit post in a
   post's menu changes its text, its pictures' descriptions and its
   language, right where the post is. An edited post says so, and pressing
@@ -574,6 +341,21 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ### Fixed
 
+- Links written without `https://` (like `www.example.com`) get their card
+  too.
+- A reply you just sent replaces its stand-in as soon as the thread has it.
+- In chat, people whose accounts are blocked, deactivated or deleted show
+  their name again instead of `missing.invalid`, wherever it can still be
+  found.
+- The ALT badge on an attached picture or GIF stays plain once it has a
+  description.
+- A profile's hover card opens almost at once, and at once for someone you
+  looked at a moment ago.
+- Every post in a thread you're writing gets its own link card. A card
+  stays until you remove it with its ✕, even if the link is taken out of
+  the text.
+- Removing a post from a thread you're writing asks first, when it has
+  something in it.
 - A single picture in a post shows whole, at its own shape, instead of
   being cut to a fixed height.
 - Pasting a link to a post into the composer shows the post it quotes, as
@@ -581,7 +363,7 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 - On a touch screen, holding down to select text in a text box brings up
   the device's own cut, copy and paste.
 
-## [0.2.24] - 2026-12-04
+## [0.2.23–0.2.24] - 2026-12-04
 
 ### Added
 
@@ -604,8 +386,6 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   - Your playlists are kept in your account's space, or, without one, in this
     browser for 30 days from your last visit.
 
-## [0.2.23] - 2026-12-04
-
 ### Fixed
 
 - Zenith Social links in Discord and other chat apps show a post's pictures
@@ -613,20 +393,7 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   and has none of its own, shows the quoted post's pictures or the link's
   picture, and a quoted link's title and site.
 
-## [0.2.21] - 2026-12-03
-
-### Changed
-
-- Zenith is now called Zenith Social everywhere: on screens, in page titles,
-  at sign-in and in link cards. Settings › Zenith has a new address;
-  the old one still opens it.
-
-### Fixed
-
-- Share as image on a reply to a kryphocron post brings the post it answers
-  again.
-
-## [0.2.20] - 2026-12-03
+## [0.2.19–0.2.21] - 2026-12-03
 
 ### Added
 
@@ -640,41 +407,35 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 - The moderation inbox says what became of a reported account or post,
   and shows a removed post's words as reported.
 - Page dots in the image viewer, to go straight to an image.
-
-### Changed
-
-- Home opens Following, or brings its column to the front. On a phone it
-  shows Following on the Home tab.
-- Long feeds and notifications stay light however far you scroll.
-- Videos start sooner, with a lighter player.
-- Zoomed images in the viewer are drawn sharp.
-- Quick reactions in chats are now 😂 and 😭 in place of 😆 and 😢.
-
-### Fixed
-
-- Copy image and Share image in the image viewer work for Bluesky
-  pictures.
-- The last post in a thread no longer jumps to the bottom of its column.
-
-## [0.2.19] - 2026-12-03
-
-### Added
-
 - Unhide post on a hidden post's cover: it stays shown for good, whether
   you hid it or a muted word, label or other rule did (not over a block).
   Hiding it again from the post menu undoes it.
 
 ### Changed
 
+- Zenith is now called Zenith Social everywhere: on screens, in page titles,
+  at sign-in and in link cards. Settings › Zenith has a new address;
+  the old one still opens it.
+- Home opens Following, or brings its column to the front. On a phone it
+  shows Following on the Home tab.
+- Long feeds and notifications stay light however far you scroll.
+- Videos start sooner, with a lighter player.
+- Zoomed images in the viewer are drawn sharp.
+- Quick reactions in chats are now 😂 and 😭 in place of 😆 and 😢.
 - Muting or blocking an account changes what's on screen at once: their
   posts leave feeds and are covered in threads, without columns reloading.
 
 ### Fixed
 
+- Share as image on a reply to a kryphocron post brings the post it answers
+  again.
+- Copy image and Share image in the image viewer work for Bluesky
+  pictures.
+- The last post in a thread no longer jumps to the bottom of its column.
 - The Update in lists dialog no longer loses its backdrop and slips under
   the profile when you add or remove someone. No dialog does that now.
 
-## [0.2.18] - 2026-12-02
+## [0.2.14–0.2.18] - 2026-12-02
 
 ### Added
 
@@ -686,6 +447,13 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   invitation. It's off unless they turn it on.
 - A listed invite-only community offers Request an invite.
 - Liked by and Reposted by mark the people who follow you.
+- Settings › Zenith, with switches for what opens in a new column: your
+  replies, what notifications open, posts from feeds, posts from trending,
+  and chats. Each is on by default, as before. Turned off, it opens in the
+  column you're in, and Back returns; a sent reply's column closes and
+  you're taken to your reply in the thread. They follow your account to
+  your other devices.
+- Umbrae and AppViews settings now live under Settings › Zenith.
 
 ### Changed
 
@@ -699,36 +467,6 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   and says why.
 - Threads no longer show "N more replies" under a reply; its reply count
   says it.
-
-## [0.2.17] - 2026-12-02
-
-### Added
-
-- Settings › Zenith, with switches for what opens in a new column: your
-  replies, what notifications open, posts from feeds, posts from trending,
-  and chats. Each is on by default, as before. Turned off, it opens in the
-  column you're in, and Back returns; a sent reply's column closes and
-  you're taken to your reply in the thread. They follow your account to
-  your other devices.
-- Umbrae and AppViews settings now live under Settings › Zenith.
-
-### Fixed
-
-- A chat opened inside a column (and on phones) loads instead of showing
-  an error.
-
-## [0.2.16] - 2026-12-02
-
-### Fixed
-
-- A report the moderation service can't take (for example on a post that
-  has since been deleted) now says so, instead of asking you to shorten
-  your details.
-
-## [0.2.15] - 2026-12-02
-
-### Changed
-
 - The report dialog is a set of numbered steps: a category, a reason, the
   moderation service, then send. Each choice stays on screen with a button
   to change it, and details open from a link with a character count.
@@ -738,20 +476,20 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ### Fixed
 
+- A chat opened inside a column (and on phones) loads instead of showing
+  an error.
+- A report the moderation service can't take (for example on a post that
+  has since been deleted) now says so, instead of asking you to shorten
+  your details.
 - Moving through a dialog with the keyboard no longer scrolls the columns
   behind it.
-
-## [0.2.14] - 2026-12-02
-
-### Fixed
-
 - Settings › Umbrae no longer says your server doesn't support Umbrae when
   it does but hasn't published your account's spaces key yet. It now offers
   Set up spaces, which opens a separate page
   (spaces-setup.atzenith.social) that adds the key, and Check again for
   when it's done.
 
-## [0.2.13] - 2026-12-01
+## [0.2.1–0.2.13] - 2026-12-01
 
 ### Changed
 
@@ -760,68 +498,26 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 - Where the server opens Umbrae to everyone, anyone signed in can see and
   join its open communities.
 
-## [0.2.12] - 2026-12-01
-
 ### Fixed
 
 - A video that popped out when you scrolled away stops when you close its
   floating window, instead of playing on until you scroll back to it.
-
-## [0.2.11] - 2026-12-01
-
-### Fixed
-
 - A quoted post that exists is no longer shown as deleted in some threads.
-
-## [0.2.10] - 2026-12-01
-
-### Fixed
-
 - Umbrae threads left open no longer say they aren't available after a
   reload; they're looked for again until your groups are back.
-
-## [0.2.9] - 2026-12-01
-
-### Fixed
-
 - A reply you send shows in its thread within a few seconds, Umbrae
   replies included, instead of up to ten.
 - An Umbrae post that can't be reached for a moment says so and tries
   again, instead of saying it was deleted.
-
-## [0.2.8] - 2026-12-01
-
-### Fixed
-
 - An Umbrae post already on your screen, or just sent, opens at once in a
   new column while the server catches up, instead of saying it was deleted.
-
-## [0.2.7] - 2026-12-01
-
-### Fixed
-
 - An Umbrae post or reply you just sent opens at once instead of saying it
   was deleted, including one sent as another account in your system.
-
-## [0.2.5] - 2026-12-01
-
-### Fixed
-
 - Following someone through Umbrae lifts block lists and mute lists for
   them too, Bluesky lists included.
-
-## [0.2.4] - 2026-12-01
-
-### Fixed
-
 - A block list no longer blocks someone you follow anywhere in Zenith Social, and
   someone else's block list no longer blocks you from them while they follow
   you. Blocking one person directly still holds.
-
-## [0.2.3] - 2026-12-01
-
-### Fixed
-
 - Umbrae: be notified of new posts in your groups, or in your groups and
   communities. Off unless you turn it on, in Settings › Notifications ›
   Umbrae or Settings › Umbrae.
@@ -829,22 +525,12 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   as on Bluesky. Blocking one person directly still holds.
 - Your settings and emoji favorites follow you to your other devices. Where
   your account's server supports it, they're kept by your account itself.
-
-## [0.2.2] - 2026-12-01
-
-### Fixed
-
 - Typing a link in a post no longer blanks your columns while its card
   loads.
-
-## [0.2.1] - 2026-12-01
-
-### Fixed
-
 - A link in a post that quotes another gets its link card again.
 - Settings opens even when your profile picture can't be loaded.
 
-## [0.2.0] - 2026-11-30
+## [0.1.1–0.2.0] - 2026-11-30
 
 ### Added
 
@@ -857,78 +543,6 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   Settings: your reports and where they stand, as Public, Kryphocron and
   Umbrae; your standing; what moderators did to your account or content, with
   appeals; and which updates each moderation service sends you.
-
-### Changed
-
-- Zenith Social's own moderation service always applies, like Bluesky's. Its
-  labels can still be set to hide, warn or show.
-
-### Fixed
-
-- A labelled profile's banner is covered, as its picture is.
-- In the report form, the chosen reason's description is readable.
-- On a phone, a link opens its page instead of Home, and a page you've
-  opened stays open when your feeds refresh.
-- Screen readers say "1 reply" and "1 like", not "1 replies" and "1 likes".
-- Subscribing to a labeler, or unsubscribing, applies its labels at once,
-  without reloading the page.
-- A reply that moderation hides shows a cover with Show, as a post above
-  does, instead of cutting the thread off under it.
-- Umbrae is offered once your server has set your account up for it.
-  Until then, Settings › Umbrae says your server isn’t ready yet.
-
-## [0.1.5] - 2026-11-30
-
-### Changed
-
-- Adding people to a group or list: press anywhere on a search result to add
-  them, not only its Add.
-
-## [0.1.4] - 2026-11-30
-
-### Fixed
-
-- Umbrae recognises servers that support it but ask for sign-in before
-  saying so, so their accounts can turn it on.
-
-## [0.1.3] - 2026-11-30
-
-### Fixed
-
-- Settings › About shows Zenith Social's version number instead of the date and
-  time it was built.
-
-## [0.1.2] - 2026-11-30
-
-### Changed
-
-- In a thread with many replies, yours come first, with the replies under
-  them, so your own reply is easy to find again.
-
-### Fixed
-
-- Accounts are named by their handle everywhere, such as system accounts
-  not yet signed in on this device, instead of a long account ID.
-- In a narrow column, the composer fits: its who can see and who can reply
-  menus wrap onto a second line and long names shorten, so Drafts, Cancel
-  and Post stay in view.
-- A reply you send no longer makes its column disappear for a moment: the
-  column says Loading… until the reply is posted, then shows it.
-- Opening a reply in a long thread shows that reply, with the posts above it,
-  instead of sometimes starting at the top of the thread.
-- Adding someone to a list shows at once, and the list still shows them when
-  you open it again straight away. On a mute or block list you use, they're
-  muted or blocked on their profile at once too.
-- Blocking or muting an account shows on its profile at once, instead of
-  after a reload.
-- On a touch screen, pinching a picture in the image viewer zooms the
-  picture, not the page, so every edge of it can be seen. Drag to move around
-  a zoomed picture, and double-tap to zoom in or back out.
-
-## [0.1.1] - 2026-11-30
-
-### Added
-
 - Link cards in the composer: the first link in a post gets a card with the
   page's title, description and picture, shown as it will be posted. It stays
   put while you write and add other links, until you remove it with its ✕. A
@@ -946,6 +560,12 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ### Changed
 
+- Zenith Social's own moderation service always applies, like Bluesky's. Its
+  labels can still be set to hide, warn or show.
+- Adding people to a group or list: press anywhere on a search result to add
+  them, not only its Add.
+- In a thread with many replies, yours come first, with the replies under
+  them, so your own reply is easy to find again.
 - Thread Lens is on by default. You can still switch it off in a thread's
   menu, and that choice is kept.
 - Thread Lens placeholders for posts blocked through a list name the list.
@@ -962,6 +582,38 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ### Fixed
 
+- A labelled profile's banner is covered, as its picture is.
+- In the report form, the chosen reason's description is readable.
+- On a phone, a link opens its page instead of Home, and a page you've
+  opened stays open when your feeds refresh.
+- Screen readers say "1 reply" and "1 like", not "1 replies" and "1 likes".
+- Subscribing to a labeler, or unsubscribing, applies its labels at once,
+  without reloading the page.
+- A reply that moderation hides shows a cover with Show, as a post above
+  does, instead of cutting the thread off under it.
+- Umbrae is offered once your server has set your account up for it.
+  Until then, Settings › Umbrae says your server isn’t ready yet.
+- Umbrae recognises servers that support it but ask for sign-in before
+  saying so, so their accounts can turn it on.
+- Settings › About shows Zenith Social's version number instead of the date and
+  time it was built.
+- Accounts are named by their handle everywhere, such as system accounts
+  not yet signed in on this device, instead of a long account ID.
+- In a narrow column, the composer fits: its who can see and who can reply
+  menus wrap onto a second line and long names shorten, so Drafts, Cancel
+  and Post stay in view.
+- A reply you send no longer makes its column disappear for a moment: the
+  column says Loading… until the reply is posted, then shows it.
+- Opening a reply in a long thread shows that reply, with the posts above it,
+  instead of sometimes starting at the top of the thread.
+- Adding someone to a list shows at once, and the list still shows them when
+  you open it again straight away. On a mute or block list you use, they're
+  muted or blocked on their profile at once too.
+- Blocking or muting an account shows on its profile at once, instead of
+  after a reload.
+- On a touch screen, pinching a picture in the image viewer zooms the
+  picture, not the page, so every edge of it can be seen. Drag to move around
+  a zoomed picture, and double-tap to zoom in or back out.
 - A thread whose earlier post is from someone you muted no longer looks as
   if nothing came before: that post shows a cover with Show, as on Bluesky.
 - On a post with quotes turned off, the quote count sits by its button again.
