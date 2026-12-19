@@ -41,6 +41,8 @@ import {dragScroll, wheelScroll} from '../lib/drag-scroll'
 
 /* How often a shown list checks for new notifications. */
 const CHECK_EVERY_MS = 30_000
+/* How many pages with nothing to show are read past before the list ends. */
+const MAX_EMPTY_PAGES = 5
 
 function useTick(subscribe: (l: () => void) => () => void) {
   const [tick, setTick] = createSignal(0)
@@ -438,6 +440,17 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
     }
   }
 
+  /*
+   * The end is no more to ask for. A page can come back with nothing to show
+   * and more after it (its likes were all that was wanted, say): read on, up
+   * to a few in a row.
+   */
+  let emptyPages = 0
+  const atEnd = (page: NotificationsPage) => {
+    emptyPages = page.notifications.length ? 0 : emptyPages + 1
+    return !page.cursor || emptyPages >= MAX_EMPTY_PAGES
+  }
+
   const load = async (first: boolean) => {
     if (loading() || (!first && done())) return
     const gen = generation
@@ -450,7 +463,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
       /* A first page over one shown from before: what's unchanged stays as it is. */
       setItems((prev) => (first ? shareList(prev, keepGroupKeys(page.notifications, prev), (n) => n.id) : [...prev, ...page.notifications]))
       setCursor(page.cursor)
-      setDone(!page.cursor || page.notifications.length === 0)
+      setDone(atEnd(page))
       /* Only All marks what it loads as seen. */
       if (first && filter() === 'all') seeUpTo(seenMark(page))
     } catch (e) {
@@ -515,7 +528,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
     setItems(shareList(shown, merged.list, (n) => n.id))
     if (merged.replaced) {
       setCursor(page.cursor)
-      setDone(!page.cursor || page.notifications.length === 0)
+      setDone(atEnd(page))
     }
     setLoading(false)
     if (filter() === 'all') seeUpTo(seenMark(page))
@@ -605,6 +618,20 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
     }),
   )
 
+  /*
+   * More is read for as long as the end is in reach, not only when it comes
+   * into reach: fifty likes of one post are a single row, which leaves the end
+   * where it was. Looked at again once the new rows are drawn.
+   */
+  const [nearEnd, setNearEnd] = createSignal(false)
+  createEffect(() => {
+    if (!nearEnd() || loading() || done() || error() || !cursor()) return
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => nearEnd() && void load(false))
+    })
+    onCleanup(() => cancelAnimationFrame(frame))
+  })
+
   onMount(() => {
     setScreenTitle('Notifications')
     /* A moment after it opens, so the shown view's own read goes first. */
@@ -612,7 +639,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
     /* Umbrae turns on a moment after start (its grant is read from the sign-in): its view is read ahead then. */
     createEffect(on(umbraeReadable, (on, was) => on && !was && readOtherAhead(), {defer: true}))
     onCleanup(() => clearTimeout(ahead))
-    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && void load(false), {
+    const io = new IntersectionObserver((es) => setNearEnd(es[es.length - 1]!.isIntersecting), {
       root: scroll.root() ?? null,
       rootMargin: '0px 0px 1200px 0px',
     })

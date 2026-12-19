@@ -490,15 +490,30 @@ function GroupDialog(props: {convoId: string; name: string; onClose: () => void;
   )
 }
 
-/** `convoId`: the chat to show, when it's in a column; `onLeave`: where leaving takes you there. */
+/**
+ * `convoId`: the chat to show, when it's in a column; `onLeave`: where leaving
+ * takes you there. Each chat is its own: going from one straight to another
+ * starts afresh, so nothing of the last (its messages, what was being
+ * written) is ever shown or sent in the next.
+ */
 export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
   const params = useParams<{convoId: string}>()
+  return (
+    <Show when={props.convoId ?? (params.convoId && decodeURIComponent(params.convoId))} keyed>
+      {(id) => <OneConversation convoId={id} inColumn={!!props.convoId} onLeave={props.onLeave} />}
+    </Show>
+  )
+}
+
+function OneConversation(props: {convoId: string; inColumn: boolean; onLeave?: () => void}) {
   const {bridge} = useApp()
   const navigate = useNavigate()
   const leave = () => (props.onLeave ? props.onLeave() : navigate('/messages'))
   const me = bridge.clients.did
-  const convoId = () => props.convoId ?? decodeURIComponent(params.convoId)
-  const [convo, {refetch: refetchConvo, mutate: setConvo}] = createResource(convoId, (id) => getConvo(bridge, id))
+  const convoId = () => props.convoId
+  const [convoRead, {refetch: refetchConvo, mutate: setConvo}] = createResource(convoId, (id) => getConvo(bridge, id))
+  /* Read through this: a resource that failed throws when read, which would take the whole column down (a gone account's chat). */
+  const convo = () => (convoRead.error ? undefined : convoRead())
   const [messages, setMessages] = createSignal<Message[]>([])
   const [older, setOlder] = createSignal<string>()
   const [loadError, setLoadError] = createSignal<string>()
@@ -508,7 +523,7 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
   let list: HTMLOListElement | undefined
   /* A post shared from its Share menu (Send via chat), attached until sent or removed. */
   /* In a column the address belongs to the page, so a shared post only comes with an address-opened chat. */
-  const [search, setSearch] = props.convoId ? [{embed: undefined as string | undefined}, (_: {embed?: string}) => {}] as const : useSearchParams<{embed?: string}>()
+  const [search, setSearch] = props.inColumn ? [{embed: undefined as string | undefined}, (_: {embed?: string}) => {}] as const : useSearchParams<{embed?: string}>()
   const [shared] = createResource(
     () => search.embed,
     async (uri) => {
@@ -739,7 +754,15 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
           </button>
         </div>
       </Show>
-      <Show when={loadError()}>
+      <Show when={convoRead.error}>
+        <div class="notice" role="alert">
+          <span>This chat couldn’t be opened. The account may be gone.</span>
+          <button type="button" class="btn" onClick={() => void refetchConvo()}>
+            Try again
+          </button>
+        </div>
+      </Show>
+      <Show when={loadError() && !convoRead.error}>
         <p class="setting-error" role="alert">
           Couldn’t load messages: {loadError()}
         </p>
@@ -898,8 +921,9 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
         )}
       </Show>
       <Show
-        when={!isRequest()}
+        when={!isRequest() && !convoRead.error}
         fallback={
+          <Show when={isRequest()}>
           <div class="chat-request pad">
             <p>This is a chat request. Accept it to reply.</p>
             <div class="form-actions">
@@ -920,6 +944,7 @@ export function Conversation(props: {convoId?: string; onLeave?: () => void}) {
               </button>
             </div>
           </div>
+          </Show>
         }
       >
         <Show when={sharedPost()}>

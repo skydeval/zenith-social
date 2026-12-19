@@ -869,22 +869,31 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
   const settingsHome = props.slot.kind === 'route' && inSettings(props.slot.path.split('?')[0]!) ? props.slot.path : undefined
 
   const push = (v: ViewTarget) => {
+    /* Opened while Back was still sliding the last one away: that one goes first, so what's dropped is never this. */
+    finishBack?.()
     setStack((s) => [...s, {...v, id: ++viewIds} as View])
     if (props.phone) phonePushed(props.slot.id)
     requestAnimationFrame(() => titleEl?.focus({preventScroll: true}))
   }
   /* Back slides the top layer away first (the one under comes back meanwhile), then drops it. */
   const [leaving, setLeaving] = createSignal(false)
+  let finishBack: (() => void) | undefined
   const back = () => {
-    if (leaving() || !stack().length) return
+    /* Back again before the slide ends: the first is done at once, then this one. */
+    finishBack?.()
+    if (!stack().length) return
+    const going = stack()[stack().length - 1]!.id
     const done = () => {
+      if (finishBack !== done) return
+      finishBack = undefined
       /* Both at once: in between, the layer coming back would count as under again and slide away. */
       batch(() => {
         setLeaving(false)
-        setStack((s) => s.slice(0, -1))
+        setStack((s) => s.filter((v) => v.id !== going))
       })
       requestAnimationFrame(() => titleEl?.focus({preventScroll: true}))
     }
+    finishBack = done
     const layers = body?.querySelectorAll<HTMLElement>(':scope > .col-layer')
     const topEl = layers?.[layers.length - 1]
     if (!topEl || !slidesOn()) return done()
@@ -902,6 +911,7 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
           layers?.[layers.length - 1]?.scrollTo({top: 0})
         },
         reset: () => {
+          finishBack = undefined
           batch(() => {
             setLeaving(false)
             setStack([])
@@ -974,7 +984,10 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
     if (isPage && inSettings(location.pathname) && inSettings(u.pathname)) return navigate(path)
     if (settingsHome && inSettings(u.pathname)) {
       /* Back to where the column started: the pages on top close instead of stacking another. */
-      if (path === settingsHome) return stack().length && setStack([])
+      if (path === settingsHome) {
+        finishBack?.()
+        return stack().length && setStack([])
+      }
       return push({kind: 'route', path})
     }
     const v = viewFromHref(href)
