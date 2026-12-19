@@ -1,6 +1,8 @@
 import {A} from '@solidjs/router'
-import {ignoringBlocks, asterQuiet, modWords} from '../state/reveal-mode'
+import {ignoringBlocks, asterQuiet, modWords, placeholderButtons} from '../state/reveal-mode'
 import {revealOnePost} from './RevealPanel'
+import {announceDeck} from '../state/deck'
+import {focusAfter} from '../lib/focus'
 import {i18n} from '@lingui/core'
 import {createEffect, createMemo, createSignal, createUniqueId, Match, Show, Switch, type JSX} from 'solid-js'
 
@@ -445,21 +447,69 @@ function QuoteBody(props: {record: EmbeddedRecord; depth: number; noLink?: boole
 function BlockedQuote(props: {uri: string; depth: number}) {
   const {bridge} = useApp()
   const [modRec, setModRec] = createSignal<EmbeddedRecord>()
+  /* Reveal's Buttons: this card's own Reveal was pressed (and not undone). */
+  const [pressed, setPressed] = createSignal(false)
+  const [state, setState] = createSignal<'idle' | 'loading' | 'error' | 'gone'>('idle')
+  let modBtn: HTMLButtonElement | undefined
+  let modUndo: HTMLButtonElement | undefined
+  const words = () => placeholderButtons()?.words ?? modWords()
+  const read = () =>
+    revealOnePost(bridge.clients.pdsClient, props.uri).then((view) => {
+      if (view) setModRec(asterQuoteRecord(view) as unknown as EmbeddedRecord)
+      return !!view
+    })
   createEffect(() => {
     if (!ignoringBlocks() || !offersAsterQuote(props.uri) || modRec()) return
-    void revealOnePost(bridge.clients.pdsClient, props.uri).then(
-      (view) => view && setModRec(asterQuoteRecord(view) as unknown as EmbeddedRecord),
-      () => {},
-    )
+    void read().catch(() => {})
   })
+  const press = () => {
+    if (state() === 'loading') return
+    const hadFocus = document.activeElement === modBtn
+    if (modRec()) {
+      setPressed(true)
+      if (hadFocus) focusAfter(() => modUndo)
+      return
+    }
+    setState('loading')
+    void read().then(
+      (found) => {
+        setState(found ? 'idle' : 'gone')
+        if (!found) return announceDeck('Still unavailable')
+        setPressed(true)
+        if (hadFocus) focusAfter(() => modUndo)
+      },
+      () => {
+        setState('error')
+        announceDeck('Couldn’t reveal this post')
+      },
+    )
+  }
+  const offersButton = () => !ignoringBlocks() && !!placeholderButtons() && offersAsterQuote(props.uri)
   return (
     <Show
-      when={!(ignoringBlocks() && modRec())}
+      when={!((ignoringBlocks() || pressed()) && modRec())}
       fallback={
         <div class="quote-shown">
-          <Show when={!asterQuiet()}>
-            <div class="quote-marker">
-              <span>{modWords().marker}. Read-only.</span>
+          <Show when={pressed() && !ignoringBlocks()} fallback={
+            <Show when={!asterQuiet()}>
+              <div class="quote-marker">
+                <span>{modWords().marker}. Read-only.</span>
+              </div>
+            </Show>
+          }>
+            <div class="quote-marker quote-blocked">
+              <span>{words().marker}. Read-only.</span>
+              <button
+                type="button"
+                class="btn"
+                ref={modUndo}
+                onClick={() => {
+                  setPressed(false)
+                  focusAfter(() => modBtn)
+                }}
+              >
+                {words().undo}
+              </button>
             </div>
           </Show>
           <Quote record={modRec()!} depth={props.depth} />
@@ -468,6 +518,16 @@ function BlockedQuote(props: {uri: string; depth: number}) {
     >
       <div class="quote quote-missing quote-blocked">
         <span>Blocked</span>
+        <Show when={offersButton()}>
+          <span class="quote-blocked-actions">
+            <Show when={state() === 'error' || state() === 'gone'}>
+              <span class="muted">{state() === 'error' ? 'Couldn’t reveal this post' : 'Still unavailable'}</span>
+            </Show>
+            <button type="button" class="btn reveal-mod-btn" ref={modBtn} aria-disabled={state() === 'loading'} aria-busy={state() === 'loading'} onClick={press}>
+              {words().action}
+            </button>
+          </span>
+        </Show>
       </div>
     </Show>
   )

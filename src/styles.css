@@ -962,6 +962,7 @@ a.profile-link.support:hover { background: var(--support-hover); border-color: v
 /* A cover with Show and Unhide post: the reason on the left, the two buttons together on the right. */
 .post-hidden > span + .btn { margin-left: auto; }
 .post-hidden > .btn + .btn { margin-left: -4px; }
+.post-hidden > .lens-gap-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
 .post-context { display: flex; align-items: center; gap: 6px; margin: 0 0 6px 28px; font-size: calc(0.8125rem * var(--fs)); color: var(--muted); }
 .post-context a { color: inherit; font-weight: 600; }
 .post-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; }
