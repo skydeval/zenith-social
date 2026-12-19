@@ -32,6 +32,8 @@ import {usePinnedAnchor} from '../state/pin-anchor'
 import {yourRepliesFirst} from '../lib/your-replies-first'
 import {blockedItemText, theyBlockOnly} from '../lib/blocked-text'
 import {BlockingListText} from '../components/BlockingListText'
+import {UnblockFromPost} from '../components/UnblockFromPost'
+import {withLiveViewer} from '../state/viewer-overrides'
 
 /*
  * A thread: parents above, the post, then replies in your
@@ -61,6 +63,10 @@ function justWrittenBy(uri: string, did: string | undefined): boolean {
 }
 
 function Missing(props: {item: ThreadItem}) {
+  const blockedAuthor = () =>
+    props.item.value.$type === 'app.bsky.unspecced.defs#threadItemBlocked'
+      ? (props.item.value as {author?: {did: string; viewer?: {blocking?: string; blockingByList?: {uri?: string; name?: string}}}}).author
+      : undefined
   const text = () => {
     switch (props.item.value.$type) {
       case 'app.bsky.unspecced.defs#threadItemBlocked':
@@ -80,6 +86,10 @@ function Missing(props: {item: ThreadItem}) {
       {/* Reveal (Cairn-Mod): a blocked post's thread, for holders of the moderation service's reveal role. */}
       <Show when={props.item.value.$type === 'app.bsky.unspecced.defs#threadItemBlocked'}>
         <RevealThread uri={props.item.uri} />
+      </Show>
+      {/* Blocked by you: undo it here (the row has no menu). */}
+      <Show when={blockedAuthor()?.viewer?.blocking ? blockedAuthor() : undefined}>
+        {(a) => <UnblockFromPost did={a().did} viewer={withLiveViewer(a()).viewer} />}
       </Show>
     </div>
   )

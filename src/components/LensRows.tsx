@@ -20,6 +20,7 @@ import {PostCard} from './PostCard'
 import {revealOnePost} from './RevealPanel'
 import {canReveal} from '../state/moderate'
 import {placeholderButtons} from '../state/reveal-mode'
+import {UnblockFromPost} from './UnblockFromPost'
 
 /*
  * Thread Lens rows: a placeholder in a hidden
@@ -137,6 +138,10 @@ export function LensGap(props: {gap: GapInfo; queueId?: string; anchor?: boolean
               <button type="button" class="btn" onClick={() => retryLensGaps(qc!, props.queueId, {uri: props.gap.uri})}>
                 {i18n._(RETRY)}
               </button>
+            </Show>
+            {/* Blocked by you (not through a list): undo it here. */}
+            <Show when={props.gap.gap === 'blocked-by-you' && !(props.gap as {listUri?: string}).listUri}>
+              <UnblockFromPost did={didOfUri(props.gap.uri)} />
             </Show>
             <Show when={offersMod()}>
               <button type="button" class="btn reveal-mod-btn" ref={modBtn} aria-disabled={mod().status === 'loading'} aria-busy={mod().status === 'loading'} onClick={runMod}>

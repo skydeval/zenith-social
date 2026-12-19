@@ -15,7 +15,9 @@ import {ago, count, fullDate, now} from '../lib/time'
 import {fitActions, type Tucked} from '../lib/fit-actions'
 import {useApp} from '../state/api-context'
 import {ViewCount} from './ViewCount'
-import {isOn, showMessage, shownCount, toggle} from '../state/interactions'
+import {isOn, showError, showMessage, shownCount, toggle} from '../state/interactions'
+import {unblockable, unblockAccount} from '../state/undo-block'
+import {withLiveViewer} from '../state/viewer-overrides'
 import {pollOf} from '../horizon/polls'
 import {POLLS_ON} from '../lib/poll'
 import {PollCard} from './PollCard'
@@ -337,6 +339,22 @@ export function PostCard(rawProps: {
               }}
             >
               Unhide post
+            </button>
+          </Show>
+          {/* An account you blocked: undo it here, as its menu would (the cover has none). */}
+          <Show when={unblockable(withLiveViewer(props.post.author).viewer as never)}>
+            <button
+              type="button"
+              class="btn"
+              onClick={() => {
+                const author = withLiveViewer(props.post.author)
+                void unblockAccount(author.did, author.viewer as never).then(showMessage, (e: unknown) =>
+                  showError(`There was an issue! ${e instanceof Error ? e.message : String(e)}`),
+                )
+                focusAfter(() => articleEl)
+              }}
+            >
+              Unblock account
             </button>
           </Show>
         </div>

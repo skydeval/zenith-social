@@ -14,7 +14,9 @@ import {getMaybeDetachedQuoteEmbed} from '#/state/queries/postgate/util'
 import {readHiddenInteraction, readInteraction, setQuoteDetached, setReplyHidden, writeHiddenInteraction, writeInteraction} from '../horizon/gates'
 import {allowFrom, keepListsWhere, type ReplyChoice, replyChoice} from '../lib/settings-edits'
 import {umbraeAvailable} from '../horizon/umbrae'
-import {hiddenLists, hiddenListViewUri, isHiddenListViewUri} from '../state/umbrae-lists'
+import {hiddenListAtView, hiddenLists, hiddenListViewUri, isHiddenListViewUri, setOnHiddenList} from '../state/umbrae-lists'
+import {listHref} from '../state/blocked-by-list'
+import {unblockable, unblockAccount} from '../state/undo-block'
 import {hiddenProfile, ownHiddenProfile, setUmbraeProfileExtras} from '../state/umbrae-social'
 import {authorOf, displayName, isHidden, postPath, profilePath, readableLink} from '../lib/paths'
 import {phone} from '../lib/phone'
@@ -30,7 +32,7 @@ import {detachedOverride, isReplyHidden, setDetachedLocally, setHiddenLocally} f
 import {sendFeedback, useFeedFeedback} from '../state/feed-feedback'
 import {forgetThread} from '../state/threads'
 import {showError, showMessage} from '../state/interactions'
-import {noteViewer} from '../state/viewer-overrides'
+import {noteViewer, withLiveViewer} from '../state/viewer-overrides'
 import {isPinned, isThreadMuted, removePost, setPinned, setThreadMute} from '../state/post-actions'
 import {setSettings, settings} from '../state/settings'
 import type {PostView} from '../types'
@@ -236,22 +238,7 @@ export function PostMenu(props: {post: PostView; onEdit?: () => void; feedContex
       onSelect: () => (quote()?.isDetached ? toggleDetached() : setConfirm('detach')),
     },
     'divider',
-    {
-      needsAccount: true,
-      label: (p().author.viewer as {muted?: boolean} | undefined)?.muted ? 'Unmute account' : 'Mute account',
-      hidden: isAuthor(),
-      onSelect: () => {
-        const muted = !!(p().author.viewer as {muted?: boolean} | undefined)?.muted
-        const did = p().author.did as DidString
-        /* Their posts change at once, everywhere on screen; put back if it fails. */
-        noteViewer(did, {muted: !muted})
-        void withAccountMuteNoted(did, !muted, () => c.appviewClient.call(muted ? unmuteActor : muteActor, {actor: did})).then(say(muted ? 'Account unmuted' : 'Account muted'), (e) => {
-          noteViewer(did, {muted})
-          fail(e)
-        })
-      },
-    },
-    {needsAccount: true, label: 'Block account', hidden: isAuthor() || !!p().author.viewer?.blocking, danger: true, onSelect: () => setConfirm('block')},
+    ...relationItems(),
     /* An Umbrae post's report goes straight to cairn, only to labelers that can read it (ReportDialog). */
     {needsAccount: true, label: 'Report post', hidden: isAuthor(), danger: true, onSelect: () => setReporting(true)},
     {needsAccount: true, label: 'Report repost', hidden: !umbraeRepost(), danger: true, onSelect: () => setReportingRepost(true)},
@@ -260,6 +247,60 @@ export function PostMenu(props: {post: PostView; onEdit?: () => void; feedContex
     {label: 'Copy at:// URI', hidden: isHiddenPost(), onSelect: () => copy(p().uri)},
     {needsAccount: true, label: 'Delete post', hidden: !isAuthor(), danger: true, onSelect: () => setConfirm('delete')},
   ]
+
+  /*
+   * Mute and block, both ways: Unmute and Unblock where you've muted or
+   * blocked them (read with the changes you made this visit, so the menu
+   * follows them). Through one of your Umbrae lists, undoing takes them off
+   * that list; through a public list you subscribe to, the item opens the
+   * list, the only place that can be undone.
+   */
+  type Rel = {muted?: boolean; mutedByList?: {uri?: string; name?: string}; blocking?: string; blockingByList?: {uri?: string; name?: string}}
+  const rel = () => (withLiveViewer(p().author).viewer ?? {}) as Rel
+  const listName = (l: {name?: string} | undefined) => (l?.name ? `“${l.name}”` : 'a list')
+  const openList = (uri: string | undefined) => {
+    const href = uri && listHref(uri)
+    if (href) openRoute(href, box)
+  }
+  const unmuteFromList = (list: NonNullable<ReturnType<typeof hiddenListAtView>>) => {
+    const did = p().author.did
+    const before = rel()
+    noteViewer(did, {muted: false, mutedByList: undefined})
+    void setOnHiddenList(list, did, false).then(
+      () => {
+        say(`Unmuted: taken off ${list.list.name}`)()
+      },
+      (e) => {
+        noteViewer(did, {muted: before.muted, mutedByList: before.mutedByList})
+        fail(e)
+      },
+    )
+  }
+  const toggleMute = () => {
+    const muted = !!rel().muted
+    const did = p().author.did as DidString
+    /* Their posts change at once, everywhere on screen; put back if it fails. */
+    noteViewer(did, {muted: !muted})
+    void withAccountMuteNoted(did, !muted, () => c.appviewClient.call(muted ? unmuteActor : muteActor, {actor: did})).then(say(muted ? 'Account unmuted' : 'Account muted'), (e) => {
+      noteViewer(did, {muted})
+      fail(e)
+    })
+  }
+  const unblock = () => void unblockAccount(p().author.did, rel()).then((done) => say(done)(), fail)
+  const relationItems = (): MenuItem[] => {
+    if (isAuthor()) return []
+    const r = rel()
+    const out: MenuItem[] = []
+    const hiddenMute = hiddenListAtView(r.mutedByList?.uri)
+    if (!r.muted) out.push({needsAccount: true, label: 'Mute account', hidden: !!r.blocking, onSelect: toggleMute})
+    else if (hiddenMute) out.push({needsAccount: true, label: 'Unmute account', onSelect: () => unmuteFromList(hiddenMute)})
+    else if (r.mutedByList?.uri) out.push({needsAccount: true, label: `Muted through ${listName(r.mutedByList)}: open list`, onSelect: () => openList(r.mutedByList?.uri)})
+    else out.push({needsAccount: true, label: 'Unmute account', onSelect: toggleMute})
+    if (!r.blocking) out.push({needsAccount: true, label: 'Block account', danger: true, onSelect: () => setConfirm('block')})
+    else if (unblockable(r)) out.push({needsAccount: true, label: 'Unblock account', onSelect: unblock})
+    else if (r.blockingByList?.uri) out.push({needsAccount: true, label: `Blocked through ${listName(r.blockingByList)}: open list`, onSelect: () => openList(r.blockingByList?.uri)})
+    return out
+  }
 
   const act = () => {
     const what = confirm()
