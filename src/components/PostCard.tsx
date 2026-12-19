@@ -321,7 +321,7 @@ export function PostCard(rawProps: {
               class="btn"
               onClick={() => {
                 setRevealed(true)
-                /* The cover is gone: focus its "Hide again", in the post that took its place. */
+                /* The cover is gone: focus its Hide, in the post that took its place. */
                 focusAfter(() => articleEl?.querySelector('.post-rehide button'))
               }}
             >
@@ -381,17 +381,17 @@ export function PostCard(rawProps: {
         {/* Shown after its cover: the reason stays, with a way to cover it again. */}
         <Show when={(mod().blur || (mod().filter && inThread())) && revealed()}>
           <div class="post-rehide">
-            <span class="muted">{mod().reasons.length || mod().coveredBy.length ? coverText('Labeled', mod().coveredBy, mod().reasons) : 'This post was hidden.'}</span>
+            <span>{mod().reasons.length || mod().coveredBy.length ? coverText('Shown', mod().coveredBy, mod().reasons) : 'This post was hidden.'}</span>
             <button
               type="button"
-              class="linklike"
+              class="btn"
               onClick={(e) => {
                 e.stopPropagation()
                 setRevealed(false)
                 focusAfter(() => coverEl?.querySelector('button'))
               }}
             >
-              Hide again
+              Hide<span class="sr"> post again</span>
             </button>
           </div>
         </Show>

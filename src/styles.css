@@ -1641,8 +1641,9 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 
 /* Covers shown can be put back: under spoiler images, and atop a post shown past its label. */
 .media-rehide { display: inline-block; margin-top: 6px; font-size: calc(0.8125rem * var(--fs)); color: var(--muted); }
-.post-rehide { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin: 0 0 6px; font-size: calc(0.8125rem * var(--fs)); }
-.post-rehide .linklike { color: var(--muted); }
+/* A post shown over its cover: the cover's row, saying Shown, with Hide where Show was. */
+.post-rehide { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0 0 8px; padding: 0 0 8px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: calc(0.875rem * var(--fs)); }
+.post-rehide .btn { flex: none; min-width: 4.5em; justify-content: center; text-align: center; }
 
 /* A reply notification says what it answers: whose post, and a line of it. */
 .reply-parent { display: flex; gap: 6px; min-width: 0; margin: 1px 0 2px; color: var(--muted); }
