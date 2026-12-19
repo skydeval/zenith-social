@@ -138,13 +138,14 @@ export function PostCard(rawProps: {
   /* This copy joins the shared newest copy of the post, so every column shows the same counts. */
   createEffect(() => notePost(props.post))
   const variant = () => props.variant ?? 'feed'
-  const mod = createMemo(() => moderatePostView(props.post, variant() === 'focus' ? 'view' : 'list'))
+  /* Look-only means shown by Reveal (moderation), across a block: the block covers nothing here. */
+  const mod = createMemo(() => moderatePostView(props.post, variant() === 'focus' ? 'view' : 'list', {acrossBlock: !!props.lookOnly}))
   /* Why replying or quoting is off: a look-only post's reason first. */
   const replyOff = () => props.lookOnly ?? replyBlockedReason(props.post, canPostKryphocron(bridge))
   const quoteOff = () => props.lookOnly ?? quoteBlockedReason(props.post)
   /* A thread's parent or reply: covered, never dropped, when moderation filters it. */
   const inThread = () => variant() === 'parent' || variant() === 'reply'
-  const umbraeWalledCard = () => (variant() === 'focus' || inThread()) && umbraeWalled(props.post.author.did)
+  const umbraeWalledCard = () => !props.lookOnly && (variant() === 'focus' || inThread()) && umbraeWalled(props.post.author.did)
   /* The text's facets, with ||spoilers|| from other apps added when that's on. */
   const textFacets = createMemo(() => postFacets(props.post.record.text ?? '', props.post.record.facets))
   const [revealed, setRevealed] = createSignal(false)

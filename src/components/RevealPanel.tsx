@@ -106,7 +106,7 @@ export function RevealThread(props: {uri: string}) {
             </button>
           </p>
           <Show when={view()} fallback={<p class="muted">Still unavailable.</p>}>
-            {(v) => <PostCard post={v()} lookOnly={placeholderButtons()?.moderation === false ? 'You can’t interact with this post.' : LOOK_ONLY} />}
+            {(v) => <PostCard post={v()} variant="reply" lookOnly={placeholderButtons()?.moderation === false ? 'You can’t interact with this post.' : LOOK_ONLY} />}
           </Show>
         </div>
       </Show>

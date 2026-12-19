@@ -177,9 +177,11 @@ function fromDecision(d: ModerationDecision, context: 'contentList' | 'contentVi
 }
 
 /** The decision for a post in a list (feeds, replies) or opened on its own. */
-export function moderatePostView(read: PostView, context: 'list' | 'view'): Decision {
+export function moderatePostView(read: PostView, context: 'list' | 'view', how?: {acrossBlock?: boolean}): Decision {
   /* With the mutes and blocks you made since it was read, so it changes as you make them. */
-  const author = withLiveViewer(read.author)
+  const withLive = withLiveViewer(read.author)
+  /* Shown by Reveal (moderation): across the block, so no block covers or drops it; mutes and labels still do. */
+  const author = how?.acrossBlock ? withoutBlocks(withLive) : withLive
   const live = author === read.author ? read : {...read, author}
   /*
    * Judged on its own: a quote of a muted or blocked account, a post you hid,
@@ -194,8 +196,15 @@ export function moderatePostView(read: PostView, context: 'list' | 'view'): Deci
   /* A post you unhid shows, labels and all, unless its cover can't be lifted. */
   const d = !ruled.noOverride && settings.unhiddenPosts.includes(post.uri) ? {...ruled, filter: false, blur: false} : ruled
   /* An Umbrae block either way drops their posts from lists, as a public block does (the AppView can't know of it). */
-  if (context === 'list' && !d.filter && umbraeWalled(post.author.did)) return {...d, filter: true}
+  if (context === 'list' && !d.filter && !how?.acrossBlock && umbraeWalled(post.author.did)) return {...d, filter: true}
   return d
+}
+
+function withoutBlocks<T extends {viewer?: object}>(a: T): T {
+  const v = a.viewer as {blocking?: unknown; blockingByList?: unknown; blockedBy?: unknown} | undefined
+  if (!v || !(v.blocking || v.blockingByList || v.blockedBy)) return a
+  const {blocking: _b, blockingByList: _l, blockedBy: _by, ...rest} = v
+  return {...a, viewer: rest}
 }
 
 function isQuoteView(embed: unknown): boolean {

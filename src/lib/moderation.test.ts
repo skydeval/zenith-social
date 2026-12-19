@@ -144,3 +144,26 @@ describe('quote posts are judged on their own', () => {
     expect(moderatePostView(mutedAuthor, 'list').filter).toBe(true)
   })
 })
+
+describe('a post shown by Reveal (across a block)', () => {
+  const blockedBy = (viewer: object) => post({author: {did: 'did:plc:author', handle: 'author.test', viewer} as never})
+
+  it('is covered by the block normally, but not when shown across it', () => {
+    setModerationOptsForTests(opts())
+    for (const viewer of [{blocking: 'at://did:plc:me/app.bsky.graph.block/b1'}, {blockedBy: true}, {blocking: 'at://did:plc:me/app.bsky.graph.list/l1', blockingByList: {uri: 'at://did:plc:me/app.bsky.graph.list/l1', name: 'L'}}]) {
+      const p = blockedBy(viewer)
+      const normal = moderatePostView(p, 'list')
+      expect(normal.filter || normal.blur).toBe(true)
+      expect(moderatePostView(p, 'list', {acrossBlock: true})).toMatchObject({filter: false, blur: false})
+      expect(moderatePostView(p, 'view', {acrossBlock: true})).toMatchObject({filter: false, blur: false})
+    }
+  })
+
+  it('keeps its other covers: a mute or a !hide label', () => {
+    setModerationOptsForTests(opts())
+    const muted = moderatePostView(blockedBy({blocking: 'at://b', muted: true}), 'list', {acrossBlock: true})
+    expect(muted.filter || muted.blur).toBe(true)
+    const hidden = post({labels: [label('!hide')], author: {did: 'did:plc:author', handle: 'author.test', viewer: {blocking: 'at://b'}} as never})
+    expect(moderatePostView(hidden, 'list', {acrossBlock: true}).filter).toBe(true)
+  })
+})
