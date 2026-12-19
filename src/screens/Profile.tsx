@@ -41,7 +41,7 @@ import {profileFeed, revealKryphocronFeed, revealProfileFeed} from '../state/hom
 import {setScreenTitle} from '../state/titles'
 import {focusAfter} from '../lib/focus'
 import {didSeenFor} from '../state/post-fresh'
-import {goneText, whyGone} from '../lib/account-gone'
+import {goneFor, goneText} from '../lib/account-gone'
 import {lastHandle} from '../state/missing-profiles'
 import {requestSystemAccountsFocus, SYSTEM_ACCOUNTS_EDIT} from '../state/system-accounts-store'
 import {umbraeReadable} from '../horizon/umbrae'
@@ -93,8 +93,15 @@ export function Profile(props: {actor?: string}) {
       return await api.profile(a)
     } catch (e) {
       const did = a.startsWith('did:') ? undefined : didSeenFor(a.replace(/^@/, ''))
-      if (!did) throw e
-      return api.profile(did)
+      /* Ask why at once, before the screen does, so the reason is ready when it shows. */
+      if (!did) {
+        void goneFor(e, a)
+        throw e
+      }
+      return api.profile(did).catch((e2: unknown) => {
+        void goneFor(e2, a)
+        throw e2
+      })
     }
   }
   const [profile, {mutate}] = createResource(actor, readProfile)
@@ -102,9 +109,10 @@ export function Profile(props: {actor?: string}) {
   const [gone] = createResource(
     () => (profile.error ? {e: profile.error as unknown, a: actor().replace(/^@/, '')} : undefined),
     async ({e, a}) => {
-      const g = await whyGone(e, a)
+      /* An address by DID: its last handle is looked up alongside, not after. */
+      const named = a.startsWith('did:') ? lastHandle(a).catch(() => undefined) : Promise.resolve(a)
+      const [g, handle] = await Promise.all([goneFor(e, a), named])
       if (!g) return undefined
-      const handle = !a.startsWith('did:') ? a : g.did ? await lastHandle(g.did).catch(() => undefined) : undefined
       return {text: goneText(g, handle), handle}
     },
   )
@@ -432,9 +440,12 @@ export function Profile(props: {actor?: string}) {
         <Show
           when={gone()}
           fallback={
-            <div class="notice" role="alert">
-              <span>{gone.loading ? 'Loading…' : 'Couldn’t load this profile.'}</span>
-            </div>
+            /* Loading until the servers have said why, so "Couldn't load" never flashes before the reason. */
+            <Show when={gone.state === 'ready' || gone.state === 'errored'} fallback={<p class="muted pad" role="status">Loading…</p>}>
+              <div class="notice" role="alert">
+                <span>Couldn’t load this profile.</span>
+              </div>
+            </Show>
           }
         >
           {(g) => (

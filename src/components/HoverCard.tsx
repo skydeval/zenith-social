@@ -2,7 +2,7 @@ import {A} from '@solidjs/router'
 import {createEffect, createSignal, type JSX, onCleanup, Show, Suspense} from 'solid-js'
 import {Portal} from 'solid-js/web'
 
-import {goneText, whyGone} from '../lib/account-gone'
+import {goneFor, goneText} from '../lib/account-gone'
 import {blockWalled, blocksYou, muteNote, youBlock} from '../lib/moderation'
 import {displayName, profilePath} from '../lib/paths'
 import {count} from '../lib/time'
@@ -57,6 +57,8 @@ export function HoverCard(props: {actor: string; class?: string; children: JSX.E
   const [failed, setFailed] = createSignal(false)
   /* Why it couldn't be read, in words (taken down, deactivated…), when the servers say. */
   const [goneWhy, setGoneWhy] = createSignal<string>()
+  /* The servers have answered why (or there's nothing to say): until then it still reads Loading. */
+  const [goneAsked, setGoneAsked] = createSignal(false)
   /* Each hover's own turn: an answer for an earlier one is ignored. */
   let turn = 0
   const clear = () => window.clearTimeout(timer)
@@ -89,11 +91,20 @@ export function HoverCard(props: {actor: string; class?: string; children: JSX.E
       },
       (e: unknown) => {
         if (mine !== turn) return
-        setFailed(true)
         setGoneWhy(undefined)
-        void whyGone(e, props.actor).then((g) => mine === turn && g && setGoneWhy(goneText(g)))
-        ready = true
-        if (waited) openNow()
+        setGoneAsked(false)
+        setFailed(true)
+        /* Ready once the reason is known, so the card opens on it, not on "Couldn't load". */
+        const settle = () => {
+          if (mine !== turn) return
+          setGoneAsked(true)
+          ready = true
+          if (waited) openNow()
+        }
+        void goneFor(e, props.actor).then((g) => {
+          if (mine === turn && g) setGoneWhy(goneText(g))
+          settle()
+        }, settle)
       },
     )
     timer = window.setTimeout(() => {
@@ -138,7 +149,7 @@ export function HoverCard(props: {actor: string; class?: string; children: JSX.E
           {/* Its own loading boundary: the profile read must not send the column it's in back to Loading. */}
           <Suspense>
           <div class="hover-card" style={{left: `${pos().x}px`, ...(pos().bottom !== undefined ? {bottom: `${pos().bottom}px`} : {top: `${pos().y}px`})}} onPointerEnter={clear} onPointerLeave={hide} aria-hidden="true">
-            <Show when={p()} fallback={<p class="muted">{failed() ? (goneWhy() ?? 'Couldn’t load this profile.') : 'Loading…'}</p>}>
+            <Show when={p()} fallback={<p class="muted">{failed() && goneAsked() ? (goneWhy() ?? 'Couldn’t load this profile.') : 'Loading…'}</p>}>
               {(pr) => (
                 <>
                   {/* Follow (Subscribe, for a labeler) on a row of its own in the top-right corner, so it never squeezes the name, handle or pronouns. */}

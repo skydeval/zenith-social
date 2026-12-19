@@ -18,13 +18,17 @@ const PUBLIC_API = 'https://public.api.bsky.app'
 
 type Fetch = typeof fetch
 
+/* Each lookup gives up after this, so the screen never waits long on a slow server for the reason. */
+const ASK_MS = 4000
+const within = () => ({signal: AbortSignal.timeout(ASK_MS)})
+
 function errorOf(e: unknown): {error?: string; message?: string} {
   const x = e as {error?: unknown; message?: unknown} | undefined
   return {error: typeof x?.error === 'string' ? x.error : undefined, message: typeof x?.message === 'string' ? x.message : undefined}
 }
 
 async function json(f: Fetch, url: string): Promise<{status: number; body: Record<string, unknown>}> {
-  const res = await f(url)
+  const res = await f(url, within())
   let body: Record<string, unknown> = {}
   try {
     body = (await res.json()) as Record<string, unknown>
@@ -51,7 +55,7 @@ async function relayStatus(f: Fetch, did: string): Promise<string | undefined> {
 async function tombstoned(f: Fetch, did: string): Promise<boolean> {
   if (!did.startsWith('did:plc:')) return false
   try {
-    const res = await f(`https://plc.directory/${did}`)
+    const res = await f(`https://plc.directory/${did}`, within())
     return res.status === 410
   } catch {
     return false
@@ -102,4 +106,21 @@ export function goneText(g: Gone, handle?: string): string {
     case 'missing':
       return handle && !g.did ? `No account has the handle @${handle}.` : 'This account couldn’t be found.'
   }
+}
+
+/*
+ * The answer per account, kept five minutes and shared: a hover card asks
+ * first (on hover, before the column opens), so the column has it at once,
+ * and the profile screen starts asking the moment its read fails.
+ */
+const KEEP_MS = 5 * 60_000
+const asked = new Map<string, {at: number; p: Promise<Gone | undefined>}>()
+
+export function goneFor(e: unknown, actor: string): Promise<Gone | undefined> {
+  const key = actor.replace(/^@/, '').toLowerCase()
+  const hit = asked.get(key)
+  if (hit && Date.now() - hit.at < KEEP_MS) return hit.p
+  const p = whyGone(e, key).catch(() => undefined)
+  asked.set(key, {at: Date.now(), p})
+  return p
 }
