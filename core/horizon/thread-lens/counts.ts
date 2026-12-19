@@ -129,12 +129,17 @@ export async function refreshLensCounts({
 
   /** Patch what has landed; whether the refresh is over. */
   function apply(): boolean {
+    /*
+     * ZENITH: the run is stored after it returns (state/thread-lens.ts runs
+     * it outside the query, so no fetch shows as in flight): nothing stored
+     * yet, or another run's snapshot, means ours may still land. Wait for it,
+     * up to LENS_COUNTS_WAIT_MS, rather than leave prism's counts.
+     */
     const query = qc.getQueryCache().get(hash)
-    if (!query) return true
+    if (!query) return false
     const fetching = query.state.fetchStatus === 'fetching'
     const current = heldSnapshotOf(query.state.data)
-    // Another run's snapshot: wait while a run is in flight (it may be ours).
-    if (!current || current.runId !== runId) return !fetching
+    if (!current || current.runId !== runId) return false
     // A refetch started over this run: its own read brings counts.
     if (fetching) return true
     const {next, found} = patchLensCounts(current, pending)

@@ -319,11 +319,18 @@ export function Thread(props: {uri?: string}) {
    * replies and changed counts show up, with nothing reloading. A lens
    * thread is read again at most once a minute.
    */
-  let refreshing = false
-  const refresh = async (force = false) => {
+  let refreshing: Promise<void> | undefined
+  const refresh = async (force = false): Promise<void> => {
+    /* A read already going: a press (force) waits for it, then reads again, so it's never dropped. */
+    if (refreshing) {
+      if (!force) return
+      await refreshing.catch(() => {})
+      return refresh(true)
+    }
     const shown = thread()
-    if (refreshing || !shown || document.visibilityState !== 'visible') return
-    refreshing = true
+    if (!shown || (!force && document.visibilityState !== 'visible')) return
+    let done!: () => void
+    refreshing = new Promise<void>((r) => (done = r))
     const k = key()
     try {
       if (shown.lensKey && lensOn() && !lensOff) {
@@ -336,7 +343,8 @@ export function Thread(props: {uri?: string}) {
     } catch {
       /* Try again next time. */
     } finally {
-      refreshing = false
+      refreshing = undefined
+      done()
     }
   }
   const timer = setInterval(() => void refresh(), REFRESH_MS)
