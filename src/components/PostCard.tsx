@@ -108,6 +108,8 @@ export function PostCard(rawProps: {
   replyParent?: PostView
   /** Draws the line down to the next post in a thread. */
   linked?: boolean
+  /** The line from the post above comes down to this one: past its cover, or the bar over it, when it has one. */
+  fromAbove?: boolean
   /** Said first to screen readers only, before the post (a thread reply's place: "Reply to @x, level 2."). */
   srContext?: string
   /** A stand-in (a reply still being sent): its text reads as usual, but it can't be opened or acted on yet. */
@@ -311,7 +313,7 @@ export function PostCard(rawProps: {
     <Show
       when={!(mod().blur || (mod().filter && inThread())) || revealed()}
       fallback={
-        <div class="post post-hidden" role="group" aria-labelledby={coverId()} ref={(el) => (coverEl = el)}>
+        <div class="post post-hidden" classList={{linked: !!props.linked, 'from-above': !!props.fromAbove}} role="group" aria-labelledby={coverId()} ref={(el) => (coverEl = el)}>
           <span id={coverId()}>
             {mod().reasons.length || mod().coveredBy.length ? coverText('Hidden', mod().coveredBy, mod().reasons) : 'This post is hidden.'}
           </span>
@@ -350,7 +352,7 @@ export function PostCard(rawProps: {
       <article
         class={`post post-${variant()}`}
         data-uri={props.post.uri}
-        classList={{linked: !!props.linked, 'look-only': !!props.lookOnly}}
+        classList={{linked: !!props.linked, 'from-above': !!props.fromAbove, 'look-only': !!props.lookOnly}}
         aria-labelledby={nameId()}
         onClick={onClick}
         ref={(el) => {

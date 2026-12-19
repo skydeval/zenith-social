@@ -89,7 +89,7 @@ function Missing(props: {item: ThreadItem}) {
 type Lens = {state?: LensState; queueId?: string; below: number}
 
 /** `linked`: in linear view, the next reply answers this one, so a line runs from this avatar down to it. */
-function Reply(props: {item: ThreadItem; tree: boolean; note?: string; lens?: Lens; linked?: boolean; rails?: TreeRails; parentHandle?: (uri: string | undefined) => string | undefined}) {
+function Reply(props: {item: ThreadItem; tree: boolean; note?: string; lens?: Lens; linked?: boolean; fromAbove?: boolean; rails?: TreeRails; parentHandle?: (uri: string | undefined) => string | undefined}) {
   const depth = () => Math.max(0, props.item.depth - 1)
   /* Thread Lens: the lens's own row for more replies under this post. */
   return (
@@ -123,7 +123,7 @@ function Reply(props: {item: ThreadItem; tree: boolean; note?: string; lens?: Le
               when={gapInfoOf(it().value.post)}
               fallback={
                 <RealPost post={it().value.post}>
-                  {(post) => <PostCard post={post} variant="reply" linked={props.linked} srContext={replyPlace(post, props.item.depth, props.parentHandle)} postNumber={postNumberOf(it().value)} />}
+                  {(post) => <PostCard post={post} variant="reply" linked={props.linked} fromAbove={props.fromAbove} srContext={replyPlace(post, props.item.depth, props.parentHandle)} postNumber={postNumberOf(it().value)} />}
                 </RealPost>
               }
             >
@@ -466,6 +466,11 @@ export function Thread(props: {uri?: string}) {
     })
     return out
   })
+  /* The replies a line comes down to: each one right after a reply in `chained`. */
+  const continued = createMemo(() => {
+    const list = replies()
+    return new Set(list.filter((_, i) => i > 0 && chained().has(list[i - 1]!.uri)).map((r) => r.uri))
+  })
   const found = (u: string) => {
     const i = items().find((x) => x.uri === u)
     return i && isPost(i) ? i.value.post : undefined
@@ -580,7 +585,7 @@ export function Thread(props: {uri?: string}) {
                         <li>
                           <Show when={isPost(p()) && (p() as PostItem)} fallback={<Missing item={p()} />}>
                             {(pp) => (
-                              <Show when={gapInfoOf(pp().value.post)} fallback={<RealPost post={pp().value.post}>{(post) => <PostCard post={post} variant="parent" linked postNumber={postNumberOf(pp().value)} />}</RealPost>}>
+                              <Show when={gapInfoOf(pp().value.post)} fallback={<RealPost post={pp().value.post}>{(post) => <PostCard post={post} variant="parent" linked fromAbove={p().uri !== parents()[0]?.uri} postNumber={postNumberOf(pp().value)} />}</RealPost>}>
                                 {(gap) => <LensGap gap={gap()} queueId={lens()?.queueId} />}
                               </Show>
                             )}
@@ -591,7 +596,7 @@ export function Thread(props: {uri?: string}) {
                   </ol>
                   <div ref={focus} class="focus-anchor" classList={{chain: localRepliesTo(main().value.post.uri).length > 0}}>
                     <h2 class="sr">Post</h2>
-                    <Show when={gapInfoOf(main().value.post)} fallback={<RealPost post={main().value.post}>{(post) => <PostCard post={post} variant="focus" postNumber={postNumberOf(main().value)} />}</RealPost>}>
+                    <Show when={gapInfoOf(main().value.post)} fallback={<RealPost post={main().value.post}>{(post) => <PostCard post={post} variant="focus" fromAbove={parents().length > 0} postNumber={postNumberOf(main().value)} />}</RealPost>}>
                       {(gap) => <LensGap gap={gap()} queueId={lens()?.queueId} anchor />}
                     </Show>
                     <h2 class="sr">Replies</h2>
@@ -599,7 +604,7 @@ export function Thread(props: {uri?: string}) {
                   </div>
                   <ol class="replies" classList={{'tree-view': tree()}}>
                     <KeyedFor each={settled() ? replies() : []} by={(r) => r.uri}>
-                      {(r) => <Reply item={r()} tree={tree()} note={branchNotes().get(r().uri)} lens={lens()} linked={chained().has(r().uri)} rails={tree() ? rails().get(r().uri) : undefined} parentHandle={handleOf()} />}
+                      {(r) => <Reply item={r()} tree={tree()} note={branchNotes().get(r().uri)} lens={lens()} linked={chained().has(r().uri)} fromAbove={!tree() && continued().has(r().uri)} rails={tree() ? rails().get(r().uri) : undefined} parentHandle={handleOf()} />}
                     </KeyedFor>
                   </ol>
                   <Show when={thread()?.hasOtherReplies && !others()}>

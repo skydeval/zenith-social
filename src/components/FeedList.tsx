@@ -268,9 +268,10 @@ export function FeedList(props: {feed: Feed; label: string; empty?: string; live
                     View full thread
                   </A>
                 </Show>
-                <Show when={trim()?.parent && slice.parent}>{(p) => <PostCard post={p()} linked postNumber={slice.numbers.parent} />}</Show>
+                <Show when={trim()?.parent && slice.parent}>{(p) => <PostCard post={p()} linked fromAbove={!!trim()?.root && !!slice.root} postNumber={slice.numbers.parent} />}</Show>
                 <PostCard
                   post={item.post}
+                  fromAbove={(!!trim()?.parent && !!slice.parent) || (!!trim()?.root && !!slice.root)}
                   repostedBy={item.reason?.$type === 'app.bsky.feed.defs#reasonRepost' ? item.reason.by : undefined}
                   repostUri={item.reason?.$type === 'app.bsky.feed.defs#reasonRepost' ? (item.reason as {uri?: string}).uri : undefined}
                   pinned={item.reason?.$type === 'app.bsky.feed.defs#reasonPin'}

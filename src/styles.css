@@ -1270,7 +1270,17 @@ a.tag:hover { text-decoration: underline; }
 /* The line from a parent's avatar down to the next post's avatar, however tall the parent is. */
 .post-parent.linked, .post-reply.linked, .post-feed.linked { position: relative; }
 .post-reply.linked, .post-feed.linked { border-bottom: 0; padding-bottom: 4px; }
-.post-parent.linked::after, .post-reply.linked::after, .post-feed.linked::after { content: ""; position: absolute; left: 35px; top: 56px; bottom: -8px; width: 2px; background: var(--thread-line); pointer-events: none; }
+/* Hung from the avatar's own row, so nothing over it (Reposted by, the bar of a post shown after its cover) can slide the line under the avatar. */
+.post.linked > .post-grid { position: relative; }
+.post.linked > .post-grid::before { content: ""; position: absolute; left: 19px; top: 44px; bottom: -12px; width: 2px; background: var(--thread-line); pointer-events: none; }
+/* A post in a chain that's covered, or shown with its bar: the words keep to the text's side, and the line goes past them where the avatars are. */
+.post.from-above > .post-rehide { position: relative; margin-left: 52px; }
+.post.from-above > .post-rehide::before { content: ""; position: absolute; left: -33px; top: -12px; bottom: -4px; width: 2px; background: var(--thread-line); pointer-events: none; }
+.post-hidden.linked, .post-hidden.from-above { position: relative; padding-left: 68px; }
+.post-hidden.linked { border-bottom: 0; }
+.post-hidden.linked::before, .post-hidden.from-above::before { content: ""; position: absolute; left: 35px; top: 50%; bottom: 50%; width: 2px; background: var(--thread-line); pointer-events: none; }
+.post-hidden.from-above::before { top: 0; }
+.post-hidden.linked::before { bottom: -8px; }
 .focus-anchor { scroll-margin-top: 56px; }
 .v2-thread { list-style: none; margin: 0; padding: 0; }
 .v2-reply { margin-left: calc(var(--indent, 0) * 20px); }
@@ -1579,7 +1589,8 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 /* Replies you just sent hang off the post they answer, joined by the thread line. */
 .local-replies { list-style: none; margin: 0; padding: 0; }
 .focus-anchor.chain > .post-focus { position: relative; border-bottom: 0; }
-.focus-anchor.chain > .post-focus::after { content: ""; position: absolute; left: 35px; top: 64px; bottom: -8px; width: 2px; background: var(--line); pointer-events: none; }
+.focus-anchor.chain > .post-focus > .post-grid { position: relative; }
+.focus-anchor.chain > .post-focus > .post-grid::before { content: ""; position: absolute; left: 19px; top: 52px; bottom: -20px; width: 2px; background: var(--line); pointer-events: none; }
 .local-replies > li:not(:last-child) .post { position: relative; border-bottom: 0; }
 .local-replies > li:not(:last-child) .post::after { content: ""; position: absolute; left: 35px; top: 56px; bottom: -8px; width: 2px; background: var(--line); pointer-events: none; }
 .post-standin.sending { opacity: 0.7; }

@@ -356,6 +356,7 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
                           post={(item().value as {post: PostView}).post}
                           variant={item().depth < 0 ? 'parent' : 'reply'}
                           linked={item().depth < 0}
+                          fromAbove={item().depth < 0 && item().uri !== items()[0]?.uri}
                           srContext={item().depth > 0 ? replyPlace((item().value as {post: PostView}).post, item().depth, handleOf()) : undefined}
                         />
                       }
@@ -366,7 +367,7 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
                         classList={{chain: localRepliesTo((item().value as {post: PostView}).post.uri).length > 0}}
                       >
                         <h2 class="sr">Post</h2>
-                        <PostCard post={(item().value as {post: PostView}).post} variant="focus" />
+                        <PostCard post={(item().value as {post: PostView}).post} variant="focus" fromAbove={(items()[0]?.depth ?? 0) < 0} />
                         <h2 class="sr">Replies</h2>
                         <LocalReplies parentUri={(item().value as {post: PostView}).post.uri} found={found} />
                       </div>
