@@ -41,6 +41,8 @@ import {profileFeed, revealKryphocronFeed, revealProfileFeed} from '../state/hom
 import {setScreenTitle} from '../state/titles'
 import {focusAfter} from '../lib/focus'
 import {didSeenFor} from '../state/post-fresh'
+import {goneText, whyGone} from '../lib/account-gone'
+import {lastHandle} from '../state/missing-profiles'
 import {requestSystemAccountsFocus, SYSTEM_ACCOUNTS_EDIT} from '../state/system-accounts-store'
 import {umbraeReadable} from '../horizon/umbrae'
 import {getCurrentClients} from '#/horizon/routing/current-clients'
@@ -96,6 +98,16 @@ export function Profile(props: {actor?: string}) {
     }
   }
   const [profile, {mutate}] = createResource(actor, readProfile)
+  /* A profile that can't be read: why (taken down, suspended, deactivated, deleted, no such handle), and its handle. */
+  const [gone] = createResource(
+    () => (profile.error ? {e: profile.error as unknown, a: actor().replace(/^@/, '')} : undefined),
+    async ({e, a}) => {
+      const g = await whyGone(e, a)
+      if (!g) return undefined
+      const handle = !a.startsWith('did:') ? a : g.did ? await lastHandle(g.did).catch(() => undefined) : undefined
+      return {text: goneText(g, handle), handle}
+    },
+  )
   /*
    * Read again quietly: the profile stays on screen and the new copy takes
    * its place when it comes. A refetch would take the profile off the page
@@ -417,9 +429,27 @@ export function Profile(props: {actor?: string}) {
     </Show>
     <section ref={section} aria-labelledby={nameId} hidden={!!editing()}>
       <Show when={profile.error}>
-        <div class="notice" role="alert">
-          <span>Couldn't load this profile.</span>
-        </div>
+        <Show
+          when={gone()}
+          fallback={
+            <div class="notice" role="alert">
+              <span>{gone.loading ? 'Loading…' : 'Couldn’t load this profile.'}</span>
+            </div>
+          }
+        >
+          {(g) => (
+            <div class="profile-gone">
+              <Show when={g().handle}>
+                <h2 id={nameId} class="profile-gone-handle">
+                  @{g().handle}
+                </h2>
+              </Show>
+              <p class="notice" role="alert">
+                {g().text}
+              </p>
+            </div>
+          )}
+        </Show>
       </Show>
       <Show when={face.shown()}>
         {(p) => (

@@ -32,7 +32,7 @@ const handleIn = (aka: unknown) =>
   (Array.isArray(aka) ? aka : []).map((a) => (typeof a === 'string' && a.startsWith('at://') ? a.slice(5) : undefined)).find(Boolean)
 
 /** The handle the identity directory last had for `did` (a deleted account's included). */
-async function lastHandle(did: string): Promise<string | undefined> {
+export async function lastHandle(did: string): Promise<string | undefined> {
   if (did.startsWith('did:plc:')) {
     const res = await fetch(`https://plc.directory/${did}/log/audit`)
     if (!res.ok) return undefined

@@ -1254,6 +1254,10 @@ a.tag:hover { text-decoration: underline; }
 
 .feed-end { display: grid; place-items: center; gap: 8px; padding: 28px 16px 48px; }
 .notice { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; color: var(--danger); padding: 16px; }
+/* A profile that can't be shown, and why: its handle, then the reason, plainly (not an error). */
+.profile-gone { padding: 24px 16px; text-align: center; }
+.profile-gone-handle { margin: 0 0 8px; font-size: 1.15rem; color: var(--fg); overflow-wrap: anywhere; }
+.profile-gone .notice { color: var(--muted); padding: 0; margin: 0; }
 
 .ancestors, .replies { list-style: none; margin: 0; padding: 0; }
 .post-parent { border-bottom: 0; padding-bottom: 4px; }
