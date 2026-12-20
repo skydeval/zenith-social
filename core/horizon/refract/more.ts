@@ -50,6 +50,9 @@ import {BLUESKY_PROXY_DID} from '#/env'
 export const REFRACT_MORE = {
   /** The most an answer from Bluesky waits for what prism adds to it. */
   waitMs: 700,
+  /** As above for a post search, which takes prism longer, and when Bluesky found nothing. */
+  searchMs: 1_500,
+  emptyMs: 6_000,
   /** How long what prism sent is used again from the top. */
   headMs: 10_000,
   pages: 3,
@@ -210,10 +213,10 @@ async function reach(s: Source, low: number) {
 }
 
 /** The rows that belong in this page of the other list. Never waits longer than `waitMs`; what's late comes with the next page. */
-async function rowsFor(s: Source, at: string, page: {from?: string; to?: string; times: number[]}): Promise<Row[]> {
+async function rowsFor(s: Source, at: string, page: {from?: string; to?: string; times: number[]}, waitMs = REFRACT_MORE.waitMs): Promise<Row[]> {
   const high = page.from ? (highs.get(at + page.from) ?? Math.max(...page.times, -Infinity)) : Infinity
   const low = !page.to ? -Infinity : page.times.length ? Math.min(...page.times) : high
-  await soon(reach(s, low))
+  await soon(reach(s, low), waitMs)
   const cut = Math.min(high, Math.max(low, floorOf(s)))
   if (page.to) {
     highs.set(at + page.to, cut)
@@ -305,7 +308,7 @@ async function searchPosts(q: URLSearchParams, stock: Stock): Promise<Response> 
   }
   const read = (cursor?: string, limit = '25') => refractRead<Obj>('searchPosts', {...ask, limit, ...(cursor ? {cursor} : {})})
   const from = q.get('cursor') ?? undefined
-  const author = q.get('author')
+  const author = q.get('author') ?? /(?:^|\s)from:@?(\S+)/.exec(q.get('q') ?? '')?.[1]
   /* All of them by one account prism serves: only prism has any. */
   if (from?.startsWith(CURSOR) || (author && knownAs(author))) {
     if (from && !from.startsWith(CURSOR)) return stock()
@@ -329,12 +332,13 @@ async function searchPosts(q: URLSearchParams, stock: Stock): Promise<Response> 
   if (!body || !Array.isArray(body.posts)) return res
   const own = list(body.posts)
   const had = new Set(own.map(p => String(p.uri)))
+  const wait = own.length ? REFRACT_MORE.searchMs : REFRACT_MORE.emptyMs
   if (latest) {
-    const rows = await rowsFor(s, `${name} `, {from, to: body.cursor as string | undefined, times: own.map(p => timeOf(p.indexedAt)).filter(t => !Number.isNaN(t))})
+    const rows = await rowsFor(s, `${name} `, {from, to: body.cursor as string | undefined, times: own.map(p => timeOf(p.indexedAt)).filter(t => !Number.isNaN(t))}, wait)
     const fresh = rows.filter(r => !had.has(r.key))
     return fresh.length ? json({...body, posts: insert(own, fresh, p => timeOf(p.indexedAt))}) : res
   }
-  if (!s.done) await soon(more(s))
+  if (!s.done) await soon(more(s), wait)
   const fresh = s.rows.filter(r => !had.has(r.key))
   if (!fresh.length) return res
   const posts = [...own]

@@ -1055,7 +1055,7 @@ declare module '#/horizon/refract/reads' {
 }
 
 declare module '#/horizon/refract/more' {
-  export const REFRACT_MORE: {waitMs: number; headMs: number; pages: number}
+  export const REFRACT_MORE: {waitMs: number; searchMs: number; emptyMs: number; headMs: number; pages: number}
   export function resetRefractMore(): void
   export function withRefractMore<A extends object>(agent: A): A
 }

@@ -12,7 +12,7 @@ vi.mock('#/horizon/session/local-store', () => ({readLocal: (k: string) => state
 
 import {createLexClient} from '#/lib/lexClient'
 import {clearNotedRestored, isNotedRestored, noteRestored} from '#/horizon/refract/marker'
-import {resetRefractMore, withRefractMore} from '#/horizon/refract/more'
+import {REFRACT_MORE, resetRefractMore, withRefractMore} from '#/horizon/refract/more'
 import {resetRefractReads, withRefractReads} from '#/horizon/refract/reads'
 
 import {app} from '../lexicons'
@@ -241,5 +241,30 @@ describe('taking part as though there were no ban', () => {
     prism[`${R}searchPosts`] = () => J({error: 'InvalidRequest'}, 400)
     resetRefractMore()
     expect(await texts({sort: 'latest'})).toEqual(['new', 'old'])
+  })
+
+  it('waits for a slow search of theirs, longer when there is nothing else to show, and asks only prism about one of them', async () => {
+    state.features = 'all'
+    Object.assign(REFRACT_MORE, {waitMs: 5, searchMs: 80, emptyMs: 300})
+    let slow = 40
+    const agent = (state.clients as {pdsClient: {agent: {fetchHandler: typeof handler}}}).pdsClient.agent
+    agent.fetchHandler = async (path, init) => {
+      if (path.includes('searchPosts')) await new Promise((r) => setTimeout(r, slow))
+      return handler(path, init)
+    }
+    prism[`${R}searchPosts`] = () => ({posts: [post(gone, 'mid', 6, {restored})]})
+    const texts = async (p: object) => (await call<{posts: {record: {text: string}}[]}>(app.bsky.feed.searchPosts, {q: 'x', ...p})).posts.map((x) => x.record.text)
+    bsky['app.bsky.feed.searchPosts'] = () => ({posts: [post(who(OK), 'new', 9)]})
+    for (const sort of ['latest', 'top']) expect(await texts({sort})).toEqual(['new', 'mid'])
+    slow = 150
+    bsky['app.bsky.feed.searchPosts'] = () => ({posts: []})
+    resetRefractMore()
+    for (const sort of ['latest', 'top']) expect(await texts({sort})).toEqual(['mid'])
+    noteRestored(GONE)
+    bsky['app.bsky.actor.getProfile'] = () => J({error: 'AccountTakedown'}, 400)
+    await call(app.bsky.actor.getProfile, {actor: GONE})
+    seen = []
+    expect(await texts({q: 'from:gone.test x'})).toEqual(['mid'])
+    expect(seen).toEqual([`prism ${R}searchPosts`])
   })
 })
