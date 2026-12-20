@@ -2,7 +2,7 @@ import {isPrivatePostUri} from '#/horizon/private/uri'
 import {isHiddenPostUri} from '#/horizon/umbrae/post-uri'
 import {PUBLIC_BSKY_SERVICE} from '#/lib/constants'
 
-import {umbraeWalled} from '../lib/moderation'
+import {umbraeWalled, withoutBlocks} from '../lib/moderation'
 import {app} from '../lexicons'
 import type {FeedItem, PostView, ProfileDetailed} from '../types'
 import type {Bridge} from './bridge'
@@ -62,7 +62,7 @@ export async function repostedByAcross(bridge: Bridge, uri: string, cursor?: str
   return {items: await withViewers(bridge, r.repostedBy), cursor: r.cursor}
 }
 
-/** Quotes: a post across a block is marked `acrossBlock`, so its card shows it, read-only. */
+/** Quotes: a post across a block is marked `acrossBlock`, so its card shows it, read-only, with the block taken off its author as in a revealed thread. */
 export async function quotesAcross(bridge: Bridge, uri: string, cursor?: string): Promise<{feed: FeedItem[]; cursor?: string}> {
   const r = await signedOut<{posts: PostView[]; cursor?: string}>('app.bsky.feed.getQuotes', uri, 30, cursor)
   const [own, viewers] = await Promise.all([
@@ -76,7 +76,7 @@ export async function quotesAcross(bridge: Bridge, uri: string, cursor?: string)
       const post = mine.get(p.uri) ?? ({...p, author: {...p.author, viewer}} as PostView)
       const v = (post.author.viewer ?? viewer) as {blocking?: unknown; blockingByList?: unknown; blockedBy?: unknown} | undefined
       const acrossBlock = p.author.did !== bridge.clients.did && (!!(v?.blocking || v?.blockingByList || v?.blockedBy) || umbraeWalled(p.author.did))
-      return (acrossBlock ? {post, acrossBlock} : {post}) as FeedItem
+      return (acrossBlock ? {post: {...post, author: withoutBlocks(post.author)}, acrossBlock} : {post}) as FeedItem
     }),
     cursor: r.cursor,
   }

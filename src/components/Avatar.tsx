@@ -1,6 +1,6 @@
 import {createSignal, Show} from 'solid-js'
 
-import {blockWalled, moderateProfileView} from '../lib/moderation'
+import {blockWalled, moderateProfileView, withoutBlocks} from '../lib/moderation'
 import type {ProfileBasic} from '../types'
 import {HoverCard} from './HoverCard'
 
@@ -31,7 +31,7 @@ function AvatarImage(props: {profile: ProfileBasic; size?: number; image?: strin
   return (
     <span
       class="avatar"
-      classList={{'avatar-blur': walled() || moderateProfileView(props.profile).blurAvatar}}
+      classList={{'avatar-blur': walled() || moderateProfileView(props.pastBlock ? withoutBlocks(props.profile) : props.profile).blurAvatar}}
       style={{width: `${size()}px`, height: `${size()}px`}}
       aria-hidden="true"
     >

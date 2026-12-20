@@ -200,7 +200,8 @@ export function moderatePostView(read: PostView, context: 'list' | 'view', how?:
   return d
 }
 
-function withoutBlocks<T extends {viewer?: object}>(a: T): T {
+/** The account as if no block lay between it and the reader (shown by Reveal). */
+export function withoutBlocks<T extends {viewer?: object}>(a: T): T {
   const v = a.viewer as {blocking?: unknown; blockingByList?: unknown; blockedBy?: unknown} | undefined
   if (!v || !(v.blocking || v.blockingByList || v.blockedBy)) return a
   const {blocking: _b, blockingByList: _l, blockedBy: _by, ...rest} = v
