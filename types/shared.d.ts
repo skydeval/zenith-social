@@ -1039,6 +1039,24 @@ declare module '#/horizon/session/local-store' {
   export function listLocalKeys(prefix: string): string[]
 }
 
+declare module '#/horizon/refract/marker' {
+  export function noteRestored(did: string): void
+  export function isNotedRestored(did: string | undefined): boolean
+  export function clearNotedRestored(): void
+}
+
+declare module '#/horizon/refract/reads' {
+  export const REFRACT_READ: {againMs: number}
+  export function resetRefractReads(): void
+  export function hostMatches(host: string, all: readonly string[]): boolean
+  export function refractPost(uri: string): Promise<Record<string, unknown> | undefined>
+  export function withRefractReads<A extends object>(agent: A): A
+}
+
+declare module '#/horizon/refract/timeline' {
+  export function withRefractTimeline<A>(feedDesc: string, api: A): A
+}
+
 declare module '#/horizon/thread-lens/public-views' {
   export function passReasonOf(node: {post: Record<string, unknown>; embedWhole?: boolean}): string | undefined
   export function setLensIgnoreBlocks(read: (() => boolean) | undefined): void

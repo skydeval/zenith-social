@@ -21,6 +21,8 @@ import {BLUESKY_PROXY_HEADER, CHAT_PROXY_SERVICE, PUBLIC_BSKY_SERVICE} from '#/l
 import {setFollowCheck, withBlockState} from '#/horizon/blocks/state'
 import {followsListed} from '#/horizon/umbrae/lists'
 import {withMemberLabels} from '#/horizon/member-labelers/labels'
+import {withRefractReads} from '#/horizon/refract/reads'
+import {withRefractTimeline} from '#/horizon/refract/timeline'
 import {getPublicAppviewService} from '#/horizon/routing/public-appview'
 import {withLabelExemptions} from '#/horizon/umbrae/exemptions'
 import {withHiddenTimeline} from '#/horizon/umbrae/timeline'
@@ -70,7 +72,8 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
    * off, and prism's block state added; reads go to the public AppView the
    * account chose.
    */
-  const appviewAgent = withBlockState(withLabelExemptions(withMemberLabels(agent)))
+  /* Innermost, accounts prism serves and Bluesky doesn't are put back (reads.ts), so all of that applies to them too. */
+  const appviewAgent = withBlockState(withLabelExemptions(withMemberLabels(withRefractReads(agent))))
   /* prism's block check doesn't lift a list block across a follow: block state does, knowing follows made here and Umbrae ones. */
   setFollowCheck((viewer, other) => followsListed(viewer, other))
   const appviewService = getPublicAppviewService(BLUESKY_PROXY_HEADER.get())
@@ -178,7 +181,7 @@ export async function startBridge(session: OAuthSession): Promise<Bridge> {
     grantedScope,
     source,
     /* kryphocron posts merged in, and the reader's hidden posts outside them. */
-    followingApi: () => withPrivateAccounts('following', withHiddenTimeline('following', withPrivateTimeline('following', source(), new FollowingFeedAPI({client: appviewClient})))),
+    followingApi: () => withPrivateAccounts('following', withHiddenTimeline('following', withRefractTimeline('following', withPrivateTimeline('following', source(), new FollowingFeedAPI({client: appviewClient}))))),
     dispose() {
       disposed = true
       stopUmbrae()

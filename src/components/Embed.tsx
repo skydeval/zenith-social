@@ -4,9 +4,10 @@ import {revealOnePost} from './RevealPanel'
 import {announceDeck} from '../state/deck'
 import {focusAfter} from '../lib/focus'
 import {i18n} from '@lingui/core'
-import {createEffect, createMemo, createSignal, createUniqueId, Match, Show, Switch, type JSX} from 'solid-js'
+import {createEffect, createMemo, createSignal, createUniqueId, Match, onCleanup, Show, Switch, type JSX} from 'solid-js'
 
 import {asterQuoteRecord, offersAsterQuote} from '#/horizon/thread-lens/aster'
+import {refractPost} from '#/horizon/refract/reads'
 
 import {mediaItemKeys, mediaSpoilerState} from '#/horizon/media-spoilers/read'
 
@@ -258,7 +259,29 @@ function Quote(props: {record: EmbeddedRecord; depth: number; noLink?: boolean; 
   }
   return (
     <Show when={!walled()} fallback={<BlockedQuote uri={(props.record as {uri: string}).uri} depth={props.depth} />}>
-      <QuoteBody {...props} />
+      <Show when={props.record.$type === 'app.bsky.embed.record#viewNotFound'} fallback={<QuoteBody {...props} />}>
+        <MissingQuote {...props} />
+      </Show>
+    </Show>
+  )
+}
+
+/* A quote Bluesky can't find says so at once; if prism still serves the post, it takes the card's place. */
+function MissingQuote(props: {record: EmbeddedRecord; depth: number; noLink?: boolean; quotedAt?: string}) {
+  const [found, setFound] = createSignal<EmbeddedRecord>()
+  createEffect(() => {
+    const uri = (props.record as {uri: string}).uri
+    let gone = false
+    onCleanup(() => (gone = true))
+    setFound(undefined)
+    void refractPost(uri).then(
+      (view) => view && !gone && setFound(asterQuoteRecord(view as never) as unknown as EmbeddedRecord),
+      () => {},
+    )
+  })
+  return (
+    <Show when={found()} keyed fallback={<QuoteBody {...props} />}>
+      {(r) => <Quote {...props} record={r} />}
     </Show>
   )
 }

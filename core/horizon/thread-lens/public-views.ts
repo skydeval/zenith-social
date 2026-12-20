@@ -39,7 +39,7 @@ import {
   type MuteLookup,
 } from '#/horizon/mutes/cache'
 import {fetchPublicPosts} from '#/horizon/private/adapt/feed-view'
-import {readRestored} from '#/horizon/refract/marker'
+import {noteRestored, readRestored} from '#/horizon/refract/marker'
 import {
   noteEmbeddingChecked,
   noteEmbeddingUnchecked,
@@ -80,6 +80,7 @@ function strippedUpstream(view: PostView): boolean {
  */
 export function restoredViewOf(node: CheckedPost): PostView | undefined {
   if (!readRestored(node.post)) return undefined
+  noteRestored(node.post.author.did)
   return wholeViewOf(node)
 }
 
