@@ -4,7 +4,7 @@ import {createEffect, createMemo, createSignal, For, mergeProps, Show, useContex
 import {threadgateRecordToAllowUISetting} from '#/state/queries/threadgate/util'
 import {shownReplyRules} from '#/horizon/umbrae/gates'
 import {isShownAcrossBlock} from '#/horizon/thread-lens/public-views'
-import {asterQuiet, prewarmRevealThread} from '../state/reveal-mode'
+import {asterQuiet, placeholderButtons, prewarmRevealThread} from '../state/reveal-mode'
 
 import {moderatePostView, moderateProfileView, umbraeWalled} from '../lib/moderation'
 import type {AllowSetting} from '../lib/settings-edits'
@@ -116,6 +116,8 @@ export function PostCard(rawProps: {
   inactive?: boolean
   /** Its place in its author's own thread (1/4, 2/4…), as Bluesky numbers it. */
   postNumber?: PostNumber
+  /** Listed past a block by Reveal (a quote in a post's quotes): shown, read-only. */
+  acrossBlock?: boolean
   /** The feed's context for this post and the page's request id, for feed feedback. */
   feedContext?: string
   reqId?: string
@@ -129,7 +131,7 @@ export function PostCard(rawProps: {
     /* Shown across a block by Reveal (moderation): read-only, like any revealed post. Never your own: no block lies between you and yourself. */
     get lookOnly() {
       const yours = rawProps.post.author.did === bridge.clients.did
-      return rawProps.lookOnly ?? (!yours && isShownAcrossBlock(rawProps.post.uri) ? (asterQuiet() ? QUIET_LOOK_ONLY : REVEALED_LOOK_ONLY) : undefined)
+      return rawProps.lookOnly ?? (!yours && (rawProps.acrossBlock || isShownAcrossBlock(rawProps.post.uri)) ? (asterQuiet() || placeholderButtons()?.moderation === false ? QUIET_LOOK_ONLY : REVEALED_LOOK_ONLY) : undefined)
     },
   })
   const [history, setHistory] = createSignal(false)

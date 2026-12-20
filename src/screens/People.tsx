@@ -3,7 +3,8 @@ import {createUniqueId, onMount, Show} from 'solid-js'
 
 import {PeopleList} from '../components/PeopleList'
 import {revealFollowers, revealFollows} from '../horizon/reveal-reads'
-import {ignoringBlocks} from '../state/reveal-mode'
+import {ignoringBlocks, listsPastBlocks} from '../state/reveal-mode'
+import {canReadAcross, likedByAcross, repostedByAcross} from '../horizon/engagement-across'
 import {followers, follows, knownFollowers, likedBy, repostedBy} from '../horizon/extras'
 import {postUri} from '../lib/paths'
 import {useApp} from '../state/api-context'
@@ -33,6 +34,11 @@ export function People(props: {kind: Kind; kryphocron?: boolean; uri?: string; i
   const [search] = useSearchParams()
   const acrossBlock = <T,>(normal: () => Promise<T>, past: () => Promise<T>): Promise<T> =>
     ignoringBlocks() && search.revealed !== undefined ? past() : normal()
+  /* Who liked or reposted a public post (or liked a feed), with a Reveal on: nobody left out for a block. */
+  const engaged = () => props.kind === 'liked-by' || props.kind === 'reposted-by' || props.kind === 'feed-liked-by'
+  const past = () => engaged() && listsPastBlocks()
+  const likes = (uri: string, cursor?: string) => (past() && canReadAcross(uri) ? likedByAcross : likedBy)(bridge, uri, cursor)
+  const reposts = (uri: string, cursor?: string) => (past() && canReadAcross(uri) ? repostedByAcross : repostedBy)(bridge, uri, cursor)
   const load = (cursor?: string) => {
     switch (props.kind) {
       case 'followers':
@@ -42,11 +48,11 @@ export function People(props: {kind: Kind; kryphocron?: boolean; uri?: string; i
       case 'known-followers':
         return knownFollowers(bridge, actor(), cursor)
       case 'liked-by':
-        return likedBy(bridge, props.uri ?? postUri(actor(), decodeURIComponent(params.rkey!), props.kryphocron), cursor)
+        return likes(props.uri ?? postUri(actor(), decodeURIComponent(params.rkey!), props.kryphocron), cursor)
       case 'feed-liked-by':
-        return likedBy(bridge, generatorUri(actor(), decodeURIComponent(params.rkey!)), cursor)
+        return likes(generatorUri(actor(), decodeURIComponent(params.rkey!)), cursor)
       case 'reposted-by':
-        return repostedBy(bridge, props.uri ?? postUri(actor(), decodeURIComponent(params.rkey!), props.kryphocron), cursor)
+        return reposts(props.uri ?? postUri(actor(), decodeURIComponent(params.rkey!), props.kryphocron), cursor)
     }
   }
   /* Under the column's own title heading. */
@@ -58,9 +64,9 @@ export function People(props: {kind: Kind; kryphocron?: boolean; uri?: string; i
           <h3 id={titleId}>{TITLE[props.kind]}</h3>
         </div>
       </Show>
-      <Show when={`${props.kind}:${props.uri ?? actor()}:${params.rkey ?? ''}`} keyed>
+      <Show when={`${props.kind}:${props.uri ?? actor()}:${params.rkey ?? ''}:${past() ? 'past' : ''}`} keyed>
         {/* Who liked or reposted a post: Mute and Block right there, beside Follow. */}
-        <PeopleList label={TITLE[props.kind]} load={load} moderate={props.kind === 'liked-by' || props.kind === 'reposted-by'} followsYou={props.kind === 'liked-by' || props.kind === 'reposted-by' || props.kind === 'feed-liked-by'} />
+        <PeopleList label={TITLE[props.kind]} load={load} pastBlocks={past()} moderate={props.kind === 'liked-by' || props.kind === 'reposted-by'} followsYou={engaged()} />
       </Show>
     </section>
   )

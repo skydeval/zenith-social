@@ -125,6 +125,12 @@ export const modWords = () => spaceSettings('moderation')?.words ?? {action: 'Re
 
 /** Whether blocks are ignored now, by either Reveal. */
 export const ignoringBlocks = () => revealMode() || asterOn()
+/**
+ * Whether lists of who liked, reposted or quoted a post leave nobody out for a
+ * block: with either Reveal on, Full or Buttons (a list has no placeholder to
+ * put a button on).
+ */
+export const listsPastBlocks = () => ignoringBlocks() || !!placeholderButtons()
 /** Ignoring blocks with nothing said about it (aster, without the moderation switch). */
 export const asterQuiet = () => !revealMode() && asterOn()
 /** The switch itself, for its control (shown only to holders). */

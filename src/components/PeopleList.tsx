@@ -30,6 +30,8 @@ export function PeopleList(props: {
   empty?: string
   action?: (p: ProfileDetailed) => JSX.Element
   moderate?: boolean
+  /** Shown past blocks (Reveal): names, bios and pictures as without one. */
+  pastBlocks?: boolean
 }) {
   const {bridge} = useApp()
   const [items, setItems] = createSignal<ProfileDetailed[]>([])
@@ -69,10 +71,10 @@ export function PeopleList(props: {
           {(p) => (
             <li class="person">
               <A href={profilePath(p.handle)} class="person-link">
-                <Avatar profile={p} size={40} />
+                <Avatar profile={p} size={40} pastBlock={props.pastBlocks} />
                 <span class="person-names">
                   {/* Across a block: the handle only, no name or bio. */}
-                  <Show when={!blockWalled(p)} fallback={<b>@{p.handle}</b>}>
+                  <Show when={props.pastBlocks || !blockWalled(p)} fallback={<b>@{p.handle}</b>}>
                     <b>{displayName(p)}</b>
                     <span class="handle">
                       @{p.handle}

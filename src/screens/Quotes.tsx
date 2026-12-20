@@ -2,9 +2,11 @@ import {useParams} from '@solidjs/router'
 import {createMemo, createUniqueId, onMount, Show} from 'solid-js'
 
 import {FeedList} from '../components/FeedList'
+import {canReadAcross, quotesAcross} from '../horizon/engagement-across'
 import {quotes} from '../horizon/extras'
 import {postUri} from '../lib/paths'
 import {useApp} from '../state/api-context'
+import {listsPastBlocks} from '../state/reveal-mode'
 import {createFeed} from '../state/feed'
 import {setScreenTitle} from '../state/titles'
 
@@ -19,7 +21,9 @@ export function Quotes(props: {kryphocron?: boolean; uri?: string; inColumn?: bo
   })
   const feed = createMemo(() => {
     const u = uri()
-    return createFeed((cursor) => quotes(bridge, u, cursor))
+    /* With a Reveal on, nobody is left out for a block; read again when it's switched. */
+    const read = listsPastBlocks() && canReadAcross(u) ? quotesAcross : quotes
+    return createFeed((cursor) => read(bridge, u, cursor))
   })
   /* Under the column's own title heading. */
   const titleId = createUniqueId()
