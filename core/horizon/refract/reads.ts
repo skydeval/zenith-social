@@ -25,18 +25,20 @@ import {
   noteRestored,
   readRestored,
 } from '#/horizon/refract/marker'
+import {resetOwn, withOwn} from '#/horizon/refract/own'
 import {tagReplies, validActor, validItems, validPost, validProfile} from '#/horizon/refract/valid'
 import {getCurrentClients} from '#/horizon/routing/current-clients'
 import {servesFeature} from '#/horizon/routing/features'
 import {PRISM_SERVICE} from '#/horizon/routing/prism'
 import {REFRACT} from '#/horizon/switches'
+import {readLocal, writeLocal} from '#/horizon/session/local-store'
 import {pdsQuery, type QueryParams, UmbraePdsError} from '#/horizon/umbrae/pds'
 import {PUBLIC_BSKY_SERVICE} from '#/lib/constants'
 
-type Obj = Record<string, unknown>
-const isObj = (v: unknown): v is Obj =>
+export type Obj = Record<string, unknown>
+export const isObj = (v: unknown): v is Obj =>
   typeof v === 'object' && v !== null && !Array.isArray(v)
-const list = (v: unknown): Obj[] => (Array.isArray(v) ? v.filter(isObj) : [])
+export const list = (v: unknown): Obj[] => (Array.isArray(v) ? v.filter(isObj) : [])
 
 /** Mutable for tests. */
 export const REFRACT_READ = {
@@ -73,6 +75,33 @@ export function resetRefractReads() {
   queue = new Map()
   pausedUntil = 0
   communities = undefined
+  resetOwn()
+}
+
+/* The accounts met are kept on the device, so prism is asked first from the start the next time too. */
+const metKey = (did: string) => `horizon:refract-met:${did}`
+const MET_MAX = 300
+let met = new Map<string, string>()
+
+function loadMet(did: string) {
+  met = new Map()
+  try {
+    const kept: unknown = JSON.parse(readLocal(metKey(did)) ?? '[]')
+    if (Array.isArray(kept)) for (const e of kept) if (Array.isArray(e) && typeof e[0] === 'string' && typeof e[1] === 'string') met.set(e[0], e[1])
+  } catch {
+    /* None kept. */
+  }
+  for (const [d, handle] of met) {
+    noteRestored(d)
+    handles.set(handle, d)
+  }
+}
+
+function saveMet(d: string, handle: string | undefined) {
+  if (!owner || met.get(d) === handle) return
+  met.delete(d)
+  if (handle !== undefined) met.set(d, handle)
+  writeLocal(metKey(owner), JSON.stringify([...met].slice(-MET_MAX)))
 }
 
 function mine(): string | undefined {
@@ -80,6 +109,7 @@ function mine(): string | undefined {
   if (did !== owner) {
     resetRefractReads()
     owner = did
+    if (did) loadMet(did)
   }
   return did || undefined
 }
@@ -98,6 +128,7 @@ function note(value: unknown, depth = 0) {
   if (typeof value.did === 'string' && typeof value.handle === 'string' && readRestored(value)) {
     noteRestored(value.did)
     handles.set(value.handle.toLowerCase(), value.did)
+    saveMet(value.did, value.handle.toLowerCase())
   }
   for (const [k, v] of Object.entries(value)) if (k !== 'record' && k !== 'value') note(v, depth + 1)
 }
@@ -117,6 +148,7 @@ export async function refractRead<T>(method: string, params: QueryParams): Promi
     if (getCurrentClients()?.did !== c.did) throw new Error('Account changed')
     tagReplies(body)
     note(body)
+    await withOwn(c, body, isObj(body) && body.servedAs === 'visitor')
     return body
   } catch (e) {
     /* Off, busy or down: left alone for a while, so reads never queue up behind it. */
@@ -137,8 +169,8 @@ type Got = {view?: Obj; again?: boolean}
 type Ask = {promise: Promise<Got>; settle: (g: Got) => void}
 let queue = new Map<string, Ask>()
 
-const isDid = (id: string) => id.startsWith('did:')
-const authorOf = (uri: string) => /^at:\/\/(did:[^/]+)\//.exec(uri)?.[1]
+export const isDid = (id: string) => id.startsWith('did:')
+export const authorOf = (uri: string) => /^at:\/\/(did:[^/]+)\//.exec(uri)?.[1]
 
 async function send(asks: Map<string, Ask>) {
   const ids = [...asks.keys()]
@@ -160,7 +192,10 @@ async function send(asks: Map<string, Ask>) {
             const again = !view && (open.has(id) || open.has(authorOf(id)))
             if (!again) answers.set(id, {at: Date.now(), view})
             /* Asked about and no longer served: Bluesky first again. */
-            if (!view && !again && isDid(id)) dropNotedRestored(id)
+            if (!view && !again && isDid(id)) {
+              dropNotedRestored(id)
+              saveMet(id, undefined)
+            }
             asks.get(id)!.settle({view, again})
           }
         },
@@ -192,7 +227,7 @@ function ask(id: string): Promise<Got> {
 }
 
 /** prism's view of a withheld account, waiting a little while it checks one it hasn't met. */
-async function account(did: string): Promise<Obj | undefined> {
+export async function account(did: string): Promise<Obj | undefined> {
   for (let i = 1; ; i++) {
     const got = await ask(did)
     if (!got.again || i >= REFRACT_READ.tries) return got.view
@@ -228,7 +263,7 @@ export function hostMatches(host: string, all: readonly string[]): boolean {
   })
 }
 
-async function couldBeServed(did: string): Promise<boolean> {
+export async function couldBeServed(did: string): Promise<boolean> {
   if (isNotedRestored(did)) return true
   const [all, pds] = await Promise.all([patterns(), authorPdsUrl(did)])
   if (!all || !pds) return false
@@ -250,9 +285,9 @@ export async function refractPost(uri: string): Promise<Obj | undefined> {
 
 const READ = /^\/xrpc\/(app\.bsky\.(?:actor|feed)\.[A-Za-z]+)(?:\?([^#]*))?$/
 
-const json = (body: unknown) => new Response(JSON.stringify(body), {status: 200, headers: {'content-type': 'application/json'}})
+export const json = (body: unknown) => new Response(JSON.stringify(body), {status: 200, headers: {'content-type': 'application/json'}})
 
-async function bodyOf(res: Response): Promise<Obj | undefined> {
+export async function bodyOf(res: Response): Promise<Obj | undefined> {
   try {
     const b: unknown = await res.clone().json()
     return isObj(b) ? b : undefined
@@ -262,14 +297,14 @@ async function bodyOf(res: Response): Promise<Obj | undefined> {
 }
 
 /** Bluesky refused the account itself (taken down, or not there), rather than failing. */
-async function refusedAccount(res: Response): Promise<boolean> {
+export async function refusedAccount(res: Response): Promise<boolean> {
   if (res.status < 400 || res.status >= 500 || res.status === 401 || res.status === 429) return false
   const b = await bodyOf(res)
   if (b?.error === 'AccountDeactivated') return false
   return b?.error === 'AccountTakedown' || b?.error === 'NotFound' || /not found|suspended/i.test(String(b?.message ?? ''))
 }
 
-async function didOf(actor: string): Promise<string | undefined> {
+export async function didOf(actor: string): Promise<string | undefined> {
   if (isDid(actor)) return actor
   const name = actor.replace(/^@/, '').toLowerCase()
   const known = handles.get(name)
@@ -284,7 +319,7 @@ async function didOf(actor: string): Promise<string | undefined> {
 }
 
 /* A DID or handle already known to be served by prism, without asking anyone. */
-function knownAs(actor: string): string | undefined {
+export function knownAs(actor: string): string | undefined {
   const did = isDid(actor) ? actor : handles.get(actor.replace(/^@/, '').toLowerCase())
   return did && isNotedRestored(did) ? did : undefined
 }

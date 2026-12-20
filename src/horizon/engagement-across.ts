@@ -1,3 +1,5 @@
+import {isNotedRestored} from '#/horizon/refract/marker'
+import {PRISM_URL} from '#/horizon/routing/prism'
 import {isPrivatePostUri} from '#/horizon/private/uri'
 import {isHiddenPostUri} from '#/horizon/umbrae/post-uri'
 import {PUBLIC_BSKY_SERVICE} from '#/lib/constants'
@@ -24,7 +26,9 @@ export const canReadAcross = (uri: string) => !isPrivatePostUri(uri) && !isHidde
 async function signedOut<T>(method: string, uri: string, limit: number, cursor?: string): Promise<T> {
   if (!canReadAcross(uri)) throw new Error('Not a public post')
   const q = new URLSearchParams({uri, limit: String(limit), ...(cursor ? {cursor} : {})})
-  const res = await fetch(`${PUBLIC_BSKY_SERVICE}/xrpc/${method}?${q}`)
+  /* A post Bluesky doesn't have is prism's to answer for, signed out as well. */
+  const from = isNotedRestored(/^at:\/\/(did:[^/]+)\//.exec(uri)?.[1]) ? PRISM_URL : PUBLIC_BSKY_SERVICE
+  const res = await fetch(`${from}/xrpc/${method}?${q}`)
   if (!res.ok) throw new Error(`Bluesky answered ${res.status}`)
   return (await res.json()) as T
 }

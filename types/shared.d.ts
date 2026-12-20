@@ -1053,6 +1053,12 @@ declare module '#/horizon/refract/reads' {
   export function withRefractReads<A extends object>(agent: A): A
 }
 
+declare module '#/horizon/refract/more' {
+  export const REFRACT_MORE: {waitMs: number; headMs: number; pages: number}
+  export function resetRefractMore(): void
+  export function withRefractMore<A extends object>(agent: A): A
+}
+
 declare module '#/horizon/refract/timeline' {
   export function withRefractTimeline<A>(feedDesc: string, api: A): A
 }

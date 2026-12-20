@@ -43,6 +43,8 @@ export const validProfile = (v: Obj) => passes(app.bsky.actor.defs.profileViewDe
 export const validActor = (v: Obj) => passes(app.bsky.actor.defs.profileView, v)
 export const validPost = (v: Obj) => passes(app.bsky.feed.defs.postView, v)
 
+export const validNotification = (v: Obj) => passes(app.bsky.notification.listNotifications.notification, v)
+
 /** The items that pass. One whose thread context is what's wrong is kept without it. */
 export function validItems(items: Obj[]): Obj[] {
   return items.flatMap(item => {
