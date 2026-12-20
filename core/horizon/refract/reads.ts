@@ -104,6 +104,11 @@ function saveMet(d: string, handle: string | undefined) {
   writeLocal(metKey(owner), JSON.stringify([...met].slice(-MET_MAX)))
 }
 
+/** The accounts met, the latest first. */
+export function metAccounts(): string[] {
+  return mine() ? [...met.keys()].reverse() : []
+}
+
 function mine(): string | undefined {
   const did = getCurrentClients()?.did
   if (did !== owner) {
@@ -115,7 +120,7 @@ function mine(): string | undefined {
 }
 
 /** Whether prism serves these reads to the signed-in account now. */
-export function refractServed(feature: 'refract' | 'refract.search' = 'refract') {
+export function refractServed(feature: 'refract' | 'refract.search' | 'refract.engagement' | 'refract.searchPosts' = 'refract') {
   const did = mine()
   return REFRACT && !!did && Date.now() >= pausedUntil && servesFeature(feature, did)
 }

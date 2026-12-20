@@ -1,4 +1,5 @@
 import {HORIZON_PUSH_DID, HORIZON_PUSH_SERVICE} from '#/horizon/push/config'
+import {metAccounts} from '#/horizon/refract/reads'
 import {getCurrentClients, subscribeCurrentClients, type CurrentClients} from '#/horizon/routing/current-clients'
 
 import {app} from '../lexicons'
@@ -61,6 +62,20 @@ async function all<K extends string, T>(read: (cursor?: string) => Promise<Page<
   }
   return out
 }
+
+type Relation = {did: string; viewer?: {muted?: boolean; mutedByList?: unknown; blocking?: string; blockingByList?: unknown; following?: string}}
+
+/** The accounts met that Bluesky's own lists of mutes, blocks and follows leave out, and how the account stands with each. */
+async function leftOut(me: string, call: <T>(method: unknown, params: Record<string, unknown>) => Promise<T>): Promise<Relation[]> {
+  const dids = metAccounts()
+  const asks: Promise<Relation[]>[] = []
+  for (let i = 0; i < dids.length; i += 25) asks.push(call<{profiles: Relation[]}>(app.bsky.actor.getProfiles, {actors: dids.slice(i, i + 25)}).then((r) => r.profiles))
+  for (const p of (await Promise.all(asks)).flat()) lastKnown.set(`${me} ${p.did}`, p)
+  /* One that couldn't be read this time stands as it last did, so a block or mute never lapses. */
+  return dids.flatMap((d) => lastKnown.get(`${me} ${d}`) ?? [])
+}
+/* By the account's own DID and theirs. */
+const lastKnown = new Map<string, Relation>()
 
 type Person = {did: string; viewer?: {mutedOnlyReposts?: boolean; mutedOnlyQuoteposts?: boolean}}
 
@@ -138,22 +153,24 @@ async function filtersFor(c: CurrentClients): Promise<Filters> {
         lists.map((l) => all((cursor) => call<Page<'items', {subject: {did: string}}>>(app.bsky.graph.getList, {list: l.uri, limit: 100, cursor}), 'items')),
       )
     ).flatMap((items) => items.map((i) => i.subject.did))
-  const [mutes, muteLists, blocks, blockLists, follows] = await Promise.all([
+  const [mutes, muteLists, blocks, blockLists, follows, met] = await Promise.all([
     all((cursor) => call<Page<'mutes', Person>>(app.bsky.graph.getMutes, {limit: 100, cursor}), 'mutes'),
     all((cursor) => call<Page<'lists', {uri: string}>>(app.bsky.graph.getListMutes, {limit: 100, cursor}), 'lists').then(members),
     all((cursor) => call<Page<'blocks', Person>>(app.bsky.graph.getBlocks, {limit: 100, cursor}), 'blocks'),
     all((cursor) => call<Page<'lists', {uri: string}>>(app.bsky.graph.getListBlocks, {limit: 100, cursor}), 'lists').then(members),
     onlyFollows ? all((cursor) => call<Page<'follows', Person>>(app.bsky.graph.getFollows, {actor: c.did, limit: 100, cursor}), 'follows') : Promise.resolve([]),
+    leftOut(c.did, call),
   ])
+  const metWhere = (is: (v: NonNullable<Relation['viewer']>) => unknown) => met.filter((p) => p.viewer && is(p.viewer)).map((p) => p.did)
   /* Muting only someone's reposts or quote posts leaves their replies and mentions alone. */
   const muted = mutes.filter((p) => !p.viewer?.mutedOnlyReposts && !p.viewer?.mutedOnlyQuoteposts).map((p) => p.did)
   const others = (dids: string[]) => [...new Set(dids)].filter((d) => d !== c.did)
   return {
     did: c.did,
     handle: c.handle,
-    muted: others([...muted, ...muteLists]),
-    blocked: others([...blocks.map((p) => p.did), ...blockLists]),
-    follows: follows.map((p) => p.did),
+    muted: others([...muted, ...muteLists, ...metWhere((v) => v.muted || v.mutedByList)]),
+    blocked: others([...blocks.map((p) => p.did), ...blockLists, ...metWhere((v) => v.blocking || v.blockingByList)]),
+    follows: [...new Set([...follows.map((p) => p.did), ...(onlyFollows ? metWhere((v) => v.following) : [])])],
     prefs,
     words,
     threads,

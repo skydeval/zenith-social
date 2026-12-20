@@ -1048,6 +1048,7 @@ declare module '#/horizon/refract/marker' {
 declare module '#/horizon/refract/reads' {
   export const REFRACT_READ: {againMs: number}
   export function resetRefractReads(): void
+  export function metAccounts(): string[]
   export function hostMatches(host: string, all: readonly string[]): boolean
   export function refractPost(uri: string): Promise<Record<string, unknown> | undefined>
   export function withRefractReads<A extends object>(agent: A): A

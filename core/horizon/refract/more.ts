@@ -7,6 +7,8 @@
  *   answers these same methods; it doesn't know the reader, so everyone in an
  *   answer is read again from Bluesky for the reader's own side of it, and
  *   who Bluesky doesn't have and prism doesn't serve is left out.
+ * - **Them in lists about anyone**: who liked, reposted or quoted a post, who
+ *   follows someone, and their posts in a search (while prism serves these).
  * - **What they did**: their likes, replies, follows and the rest go into
  *   the reader's notifications by time, and into the unread count.
  * - **Others' reposts of their posts**, on the reposter's profile.
@@ -129,7 +131,7 @@ async function lists(method: string, q: URLSearchParams, stock: Stock, send: Sen
   const cursor = q.get('cursor') ?? undefined
   /* Later pages stay with whichever side the first came from. */
   if (cursor?.startsWith(CURSOR)) return listPage(method, q, cursor.slice(CURSOR.length), send)
-  if (cursor) return stock()
+  if (cursor) return withThem(method, q, stock)
   const did = subject === 'uri' ? authorOf(id) : undefined
   if (subject === 'uri' && !did) return stock()
   const first = () => listPage(method, q, undefined, send)
@@ -137,7 +139,7 @@ async function lists(method: string, q: URLSearchParams, stock: Stock, send: Sen
     const page = await first().catch(() => undefined)
     if (page) return page
   }
-  const res = await stock()
+  const res = await withThem(method, q, stock)
   if (subject === 'uri') {
     /* A post Bluesky doesn't have has no one in its lists. */
     const body = res.ok ? await bodyOf(res) : undefined
@@ -230,6 +232,114 @@ function insert(items: Obj[], rows: Row[], time: (v: Obj) => number): Obj[] {
     else out.splice(i, 0, r.item)
   }
   return out
+}
+
+/* ---- Them among others ---- */
+
+const KINDS: Record<string, 'like' | 'repost' | 'quote' | 'follow'> = {
+  'app.bsky.feed.getLikes': 'like',
+  'app.bsky.feed.getRepostedBy': 'repost',
+  'app.bsky.feed.getQuotes': 'quote',
+  'app.bsky.graph.getFollowers': 'follow',
+}
+
+/** A page about an ordinary account or post, with the accounts prism serves put in: by time where the list has times, else page for page. */
+async function withThem(method: string, q: URLSearchParams, stock: Stock): Promise<Response> {
+  const kind = KINDS[method]
+  const subject = q.get(kind === 'follow' ? 'actor' : 'uri')
+  if (!kind || !subject || !refractServed('refract.engagement')) return stock()
+  const {key} = LISTS[method]!
+  const from = q.get('cursor') ?? undefined
+  const s = sourceFor(`${kind} ${subject}`, !from, async cursor => {
+    const body = await refractRead<Obj>('getEngagement', {subject, kind, limit: '50', ...(cursor ? {cursor} : {})})
+    const rows =
+      kind === 'quote'
+        ? list(body.posts).flatMap(p => (validPost(p) ? [{t: timeOf(p.indexedAt), key: String(p.uri), item: p}] : []))
+        : list(body.items).flatMap(i => {
+            if (!isObj(i.actor) || !validActor(i.actor)) return []
+            const at = i.indexedAt
+            return [{t: timeOf(at), key: String(i.actor.did), item: kind === 'like' ? {actor: i.actor, createdAt: at, indexedAt: at} : i.actor}]
+          })
+    return {rows: rows.filter(r => !Number.isNaN(r.t)), ...(typeof body.cursor === 'string' ? {cursor: body.cursor} : {})}
+  })
+  if (!from && !s.rows.length && !s.done) void more(s)
+  const res = await stock()
+  const body = res.ok ? await bodyOf(res) : undefined
+  if (!body || !Array.isArray(body[key])) return res
+  const own = list(body[key])
+  const to = body.cursor as string | undefined
+  const idOf = (v: Obj) => String(kind === 'quote' ? v.uri : kind === 'like' ? (v.actor as Obj | undefined)?.did : v.did)
+  const had = new Set(own.map(idOf))
+  if (kind === 'like' || kind === 'quote') {
+    const rows = await rowsFor(s, `${kind} ${subject} `, {from, to, times: own.map(v => timeOf(v.indexedAt)).filter(t => !Number.isNaN(t))})
+    const fresh = rows.filter(r => !had.has(r.key))
+    return fresh.length ? json({...body, [key]: insert(own, fresh, v => timeOf(v.indexedAt))}) : res
+  }
+  /* These lists say nothing of when: the first page takes the first of them, the last all that's left. */
+  const at = `${kind} ${subject} `
+  const start = from ? (highs.get(at + from) ?? 0) : 0
+  const end = to ? start + 50 : Infinity
+  await soon(
+    (async () => {
+      for (let i = 0; i < REFRACT_MORE.pages && !s.done && !s.failed && s.rows.length < end; i++) await more(s)
+    })(),
+  )
+  const rows = s.rows.slice(start, end)
+  if (to) {
+    highs.set(at + to, start + rows.length)
+    trim(highs, 500)
+  }
+  const fresh = rows.filter(r => !had.has(r.key))
+  return fresh.length ? json({...body, [key]: [...fresh.map(r => r.item), ...own]}) : res
+}
+
+const SEARCH = ['q', 'sort', 'since', 'until', 'author', 'mentions', 'lang', 'domain', 'url', 'tag']
+
+/** A post search with theirs in it: the latest by time, the top ones spread through the first page. */
+async function searchPosts(q: URLSearchParams, stock: Stock): Promise<Response> {
+  if (!refractServed('refract.searchPosts')) return stock()
+  const ask: Record<string, string | string[]> = {}
+  for (const name of SEARCH) {
+    const all = q.getAll(name)
+    if (all.length) ask[name] = name === 'tag' ? all : all[0]!
+  }
+  const read = (cursor?: string, limit = '25') => refractRead<Obj>('searchPosts', {...ask, limit, ...(cursor ? {cursor} : {})})
+  const from = q.get('cursor') ?? undefined
+  const author = q.get('author')
+  /* All of them by one account prism serves: only prism has any. */
+  if (from?.startsWith(CURSOR) || (author && knownAs(author))) {
+    if (from && !from.startsWith(CURSOR)) return stock()
+    const body = await read(from?.slice(CURSOR.length)).catch(() => undefined)
+    if (body) return json({posts: list(body.posts).filter(validPost), ...(typeof body.cursor === 'string' ? {cursor: CURSOR + body.cursor} : {})})
+    return from ? json({posts: []}) : stock()
+  }
+  const latest = q.get('sort') === 'latest'
+  if (from && !latest) return stock()
+  const name = `search ${JSON.stringify(ask)}`
+  const s = sourceFor(name, !from, async cursor => {
+    const body = await read(cursor, latest ? '25' : '8')
+    return {
+      rows: list(body.posts).flatMap(p => (validPost(p) && !Number.isNaN(timeOf(p.indexedAt)) ? [{t: timeOf(p.indexedAt), key: String(p.uri), item: p}] : [])),
+      ...(latest && typeof body.cursor === 'string' ? {cursor: body.cursor} : {}),
+    }
+  })
+  if (!from && !s.rows.length && !s.done) void more(s)
+  const res = await stock()
+  const body = res.ok ? await bodyOf(res) : undefined
+  if (!body || !Array.isArray(body.posts)) return res
+  const own = list(body.posts)
+  const had = new Set(own.map(p => String(p.uri)))
+  if (latest) {
+    const rows = await rowsFor(s, `${name} `, {from, to: body.cursor as string | undefined, times: own.map(p => timeOf(p.indexedAt)).filter(t => !Number.isNaN(t))})
+    const fresh = rows.filter(r => !had.has(r.key))
+    return fresh.length ? json({...body, posts: insert(own, fresh, p => timeOf(p.indexedAt))}) : res
+  }
+  if (!s.done) await soon(more(s))
+  const fresh = s.rows.filter(r => !had.has(r.key))
+  if (!fresh.length) return res
+  const posts = [...own]
+  fresh.forEach((r, i) => posts.splice(Math.min(posts.length, i * 4 + 2), 0, r.item))
+  return json({...body, posts})
 }
 
 /* ---- Notifications ---- */
@@ -445,6 +555,7 @@ export function withRefractMore(agent: Agent): Agent {
           if (r) return r
         }
         if (LISTS[method]) return lists(method, q, stock, send)
+        if (method === 'app.bsky.feed.searchPosts') return searchPosts(q, stock)
         if (method === 'app.bsky.bookmark.getBookmarks') return bookmarks(stock)
         if (isMember(did)) {
           if (method === 'app.bsky.notification.listNotifications') return notifications(did, q, stock)

@@ -1,9 +1,9 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 
 const ME = 'did:plc:me', GONE = 'did:plc:gone', OK = 'did:plc:ok', BAD = 'did:plc:blocker'
-const state = vi.hoisted(() => ({clients: undefined as unknown, member: true, local: new Map<string, string>()}))
+const state = vi.hoisted(() => ({clients: undefined as unknown, member: true, features: '', local: new Map<string, string>()}))
 vi.mock('#/horizon/routing/current-clients', () => ({getCurrentClients: () => state.clients, getCurrentDid: () => 'did:plc:me'}))
-vi.mock('#/horizon/routing/features', () => ({servesFeature: () => true}))
+vi.mock('#/horizon/routing/features', () => ({servesFeature: (f: string) => state.features === 'all' || !/engagement|searchPosts/.test(f)}))
 vi.mock('#/horizon/routing/membership', () => ({getMembership: () => (state.member ? 'member' : 'nonmember')}))
 vi.mock('#/horizon/routing/prism', () => ({PRISM_SERVICE: 'did:web:prism.test#bsky_appview'}))
 vi.mock('#/horizon/private/adapt/pds', () => ({authorPdsUrl: async () => 'https://one.community.test'}))
@@ -58,6 +58,7 @@ beforeEach(() => {
   clearNotedRestored()
   state.local.clear()
   state.member = true
+  state.features = ''
   seen = []
   state.clients = {did: ME, pdsClient: {agent: {fetchHandler: handler}}}
   const known: Record<string, unknown> = {[OK]: who(OK, {viewer: {following: `at://${ME}/app.bsky.graph.follow/1`}}), [BAD]: who(BAD, {viewer: {blockedBy: true}})}
@@ -207,5 +208,38 @@ describe('taking part as though there were no ban', () => {
     await call(app.bsky.actor.getProfile, {actor: 'gone.test'})
     expect(isNotedRestored(GONE)).toBe(true)
     expect(seen).toEqual([`prism ${R}fill`])
+  })
+
+  it('puts them among who liked, followed and quoted anyone, once each, only while prism offers it', async () => {
+    const uri = `at://${OK}/app.bsky.feed.post/1`
+    const like = (did: string, n: number) => ({actor: who(did), createdAt: at(n), indexedAt: at(n)})
+    bsky['app.bsky.feed.getLikes'] = (q) => ({uri, likes: q.get('cursor') ? [like(OK, 2)] : [like(BAD, 9), like(OK, 5)], cursor: q.get('cursor') ? undefined : 'p2'})
+    bsky['app.bsky.graph.getFollowers'] = (q) => ({subject: who(OK), followers: q.get('cursor') ? [who(OK)] : [who(BAD)], cursor: q.get('cursor') ? undefined : 'p2'})
+    const item = (n: number) => ({uri: `at://${GONE}/app.bsky.feed.like/${n}`, indexedAt: at(n), actor: gone})
+    prism[`${R}getEngagement`] = (q) => ({items: [item(q.get('kind') === 'like' ? 7 : 1)], withheld: []})
+    type Likes = {likes: {actor: {did: string}}[]; cursor?: string}
+    const likes = async (cursor?: string) => (await call<Likes>(app.bsky.feed.getLikes, {uri, ...(cursor ? {cursor} : {})})).likes.map((l) => l.actor.did)
+    expect(await likes()).toEqual([BAD, OK])
+    expect(seen).not.toContain(`prism ${R}getEngagement`)
+    state.features = 'all'
+    expect(await likes()).toEqual([BAD, GONE, OK])
+    expect(await likes('p2')).toEqual([OK])
+    const followers = async (cursor?: string) => (await call<{followers: {did: string}[]}>(app.bsky.graph.getFollowers, {actor: OK, ...(cursor ? {cursor} : {})})).followers.map((f) => f.did)
+    expect(await followers()).toEqual([GONE, BAD])
+    expect(await followers('p2')).toEqual([OK])
+  })
+
+  it('finds their posts by text, the latest by time, and all of one account’s', async () => {
+    state.features = 'all'
+    bsky['app.bsky.feed.searchPosts'] = () => ({posts: [post(who(OK), 'new', 9), post(who(OK), 'old', 3)], cursor: 'p2'})
+    prism[`${R}searchPosts`] = () => ({posts: [post(gone, 'mid', 6, {restored}), post(gone, 'ancient', 1, {restored})]})
+    const texts = async (p: object) => (await call<{posts: {record: {text: string}}[]}>(app.bsky.feed.searchPosts, {q: 'x', ...p})).posts.map((x) => x.record.text)
+    expect(await texts({sort: 'latest'})).toEqual(['new', 'mid', 'old'])
+    expect(await texts({sort: 'top'})).toEqual(expect.arrayContaining(['new', 'old', 'mid', 'ancient']))
+    noteRestored(GONE)
+    expect(await texts({author: GONE})).toEqual(['mid', 'ancient'])
+    prism[`${R}searchPosts`] = () => J({error: 'InvalidRequest'}, 400)
+    resetRefractMore()
+    expect(await texts({sort: 'latest'})).toEqual(['new', 'old'])
   })
 })

@@ -96,6 +96,10 @@ export const PRISM_FEATURES = [
    * Horizon calls them only while this is listed (`refract/search.ts`).
    */
   'refract.search',
+  /** Restored accounts among who liked, reposted, quoted or followed anyone (`refract.getEngagement`). */
+  'refract.engagement',
+  /** Restored accounts' posts by text (`refract.searchPosts`). */
+  'refract.searchPosts',
   /*
    * Thread Lens (Phase 4 design 3.2, TL-1; prism P-1): `threadLens` whenever
    * prism serves the lens, plus `threadLens.signedIn` when it serves every
