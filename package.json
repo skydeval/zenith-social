@@ -2,7 +2,7 @@
   "name": "zenith",
   "license": "Apache-2.0",
   "private": true,
-  "version": "0.3.83",
+  "version": "0.3.84",
   "type": "module",
   "scripts": {
     "dev": "vite",
