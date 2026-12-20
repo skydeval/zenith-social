@@ -7,13 +7,18 @@ vi.mock('#/horizon/routing/features', () => ({servesFeature: (f: string) => stat
 vi.mock('#/horizon/routing/prism', () => ({PRISM_SERVICE: 'did:web:prism.test#bsky_appview'}))
 vi.mock('#/horizon/private/adapt/pds', () => ({authorPdsUrl: async (did: string) => (did === OK ? 'https://pds.elsewhere.test' : 'https://one.community.test')}))
 
+import {createLexClient} from '#/lib/lexClient'
+
+import {app} from '../lexicons'
 import {clearNotedRestored, isNotedRestored, noteRestored} from '#/horizon/refract/marker'
 import {hostMatches, REFRACT_READ, resetRefractReads, withRefractReads} from '#/horizon/refract/reads'
 
 const restored = {community: 'c', tier: 1}
 const goneProfile = {did: GONE, handle: 'gone.test', displayName: 'Gone', restored}
 const goneUri = `at://${GONE}/app.bsky.feed.post/1`, okUri = `at://${OK}/app.bsky.feed.post/1`
-const gonePost = {uri: goneUri, cid: 'c', author: goneProfile, record: {text: 'hi'}, restored}
+const CID = 'bafyreidfayvfuwqa7qlnopdjiqrxzs6blmoeu4rujcjtnci5beludirz2a', AT = '2026-12-01T00:00:00.000Z'
+const gonePost = {$type: 'app.bsky.feed.defs#postView', uri: goneUri, cid: CID, author: goneProfile, record: {$type: 'app.bsky.feed.post', text: 'hi', createdAt: AT}, indexedAt: AT, restored}
+const {$type: _, ...untagged} = {...gonePost, uri: okUri, author: {did: OK, handle: 'ok.test'}}
 const J = (b: unknown, status = 200) => new Response(JSON.stringify(b), {status, headers: {'content-type': 'application/json'}})
 
 let stockSeen: string[] = []
@@ -108,6 +113,17 @@ describe('accounts Bluesky withholds and prism serves', () => {
     expect(r.body.cursor).toBe('refract:L:next')
     await read(`app.bsky.feed.getAuthorFeed?actor=${GONE}&cursor=${encodeURIComponent(r.body.cursor!)}`)
     expect(stockSeen).toEqual([])
+  })
+
+  it('gives the app’s own client a page it takes, whatever one post looks like', async () => {
+    noteRestored(GONE)
+    const reply = {...gonePost, uri: `at://${GONE}/app.bsky.feed.post/2`}
+    prism = () => J({feed: [{post: gonePost}, {post: reply, reply: {root: untagged, parent: untagged}}, {post: {...gonePost, author: {handle: 'x'}}}, {post: reply, reply: {root: {odd: 1}, parent: untagged}}]})
+    const client = createLexClient(agent() as never)
+    const {feed} = (await client.call(app.bsky.feed.getAuthorFeed, {actor: GONE} as never)) as unknown as {feed: {post: {uri: string}; reply?: {parent: {$type: string; uri: string}}}[]}
+    expect(feed.map((i) => i.post.uri)).toEqual([goneUri, reply.uri, reply.uri])
+    expect(feed[1]!.reply!.parent).toMatchObject({$type: 'app.bsky.feed.defs#postView', uri: okUri})
+    expect(feed[2]!.reply).toBeUndefined()
   })
 
   it('adds them to search, an exact handle first', async () => {

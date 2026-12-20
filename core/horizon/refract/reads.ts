@@ -25,6 +25,7 @@ import {
   noteRestored,
   readRestored,
 } from '#/horizon/refract/marker'
+import {tagReplies, validActor, validItems, validPost, validProfile} from '#/horizon/refract/valid'
 import {getCurrentClients} from '#/horizon/routing/current-clients'
 import {servesFeature} from '#/horizon/routing/features'
 import {PRISM_SERVICE} from '#/horizon/routing/prism'
@@ -114,6 +115,7 @@ export async function refractRead<T>(method: string, params: QueryParams): Promi
       }),
     ])
     if (getCurrentClients()?.did !== c.did) throw new Error('Account changed')
+    tagReplies(body)
     note(body)
     return body
   } catch (e) {
@@ -150,8 +152,8 @@ async function send(asks: Map<string, Ask>) {
       refractRead<Obj>('fill', some).then(
         body => {
           const views = new Map<string, Obj>()
-          for (const p of list(body.profiles)) if (typeof p.did === 'string') views.set(p.did, p)
-          for (const p of list(body.posts)) if (typeof p.uri === 'string') views.set(p.uri, p)
+          for (const p of list(body.profiles)) if (typeof p.did === 'string' && validProfile(p)) views.set(p.did, p)
+          for (const p of list(body.posts)) if (typeof p.uri === 'string' && validPost(p)) views.set(p.uri, p)
           const open = new Set<unknown>([...(Array.isArray(body.pending) ? body.pending : []), ...list(body.withheld).map(w => w.id)])
           for (const id of named) {
             const view = views.get(id)
@@ -329,7 +331,7 @@ async function authorFeed(q: URLSearchParams, stock: () => Promise<Response>): P
       ...(q.get('includePins') === 'true' ? {includePins: 'true'} : {}),
       ...(at ? {cursor: at} : {}),
     })
-    return json({feed: list(body.feed), ...(typeof body.cursor === 'string' ? {cursor: CURSOR + body.cursor} : {})})
+    return json({feed: validItems(list(body.feed)), ...(typeof body.cursor === 'string' ? {cursor: CURSOR + body.cursor} : {})})
   }
   /* Later pages stay with whichever side the first came from. */
   if (cursor?.startsWith(CURSOR)) return page(knownAs(actor) ?? actor, cursor.slice(CURSOR.length))
@@ -349,7 +351,7 @@ async function search(method: 'searchActors' | 'searchActorsTypeahead', q: URLSe
   const term = (q.get('q') ?? q.get('term') ?? '').trim().replace(/^@/, '')
   if (!term || term.length > 100 || q.get('cursor') || !refractServed('refract.search')) return stock()
   const also = refractRead<Obj>(method, {q: term, limit: q.get('limit') ?? '10'}).then(
-    b => list(b.actors),
+    b => list(b.actors).filter(validActor),
     () => [],
   )
   const res = await stock()
