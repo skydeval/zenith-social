@@ -483,7 +483,11 @@ function BlockedQuote(props: {uri: string; depth: number}) {
     })
   createEffect(() => {
     if (!ignoringBlocks() || !offersAsterQuote(props.uri) || modRec()) return
-    void read().catch(() => {})
+    /* Nothing came back (its account deleted, say): the card says so rather than Blocked. */
+    void read().then(
+      (found) => !found && setState('gone'),
+      (e: unknown) => /NotFound/i.test(String((e as {error?: unknown})?.error ?? '')) && setState('gone'),
+    )
   })
   const press = () => {
     if (state() === 'loading') return
@@ -540,7 +544,7 @@ function BlockedQuote(props: {uri: string; depth: number}) {
       }
     >
       <div class="quote quote-missing quote-blocked">
-        <span>Blocked</span>
+        <span>{ignoringBlocks() && state() === 'gone' ? 'This post is no longer available.' : 'Blocked'}</span>
         <Show when={offersButton()}>
           <span class="quote-blocked-actions">
             <Show when={state() === 'error' || state() === 'gone'}>
