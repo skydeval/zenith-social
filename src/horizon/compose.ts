@@ -248,7 +248,8 @@ export async function sendCompose(
   const {pdsClient, appviewClient, queryClient} = bridge.clients
   /* The post language(s): the composer's choice, else Languages settings (comma-joined). */
   const langs = extra.langs ?? settings.languages.postLanguage.split(',').map((l) => l.trim()).filter(Boolean)
-  const thread = buildThread(text.trim(), target.quote, images, extra)
+  /* A reply never gets a threadgate: only a thread's first post can have one (Bluesky ignores it on a reply). */
+  const thread = buildThread(text.trim(), target.quote, images, target.replyTo ? {...extra, threadgate: [{type: 'everybody'}]} : extra)
   /*
    * Posting as one of this account's system accounts: its
    * own clients write the post, after its reply settings and audience are

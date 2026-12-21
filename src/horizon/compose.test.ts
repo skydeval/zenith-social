@@ -93,6 +93,21 @@ describe('kryphocron composes never go public', () => {
     expect(all).toContain('"langs":["de"]')
   })
 
+  it('never writes a threadgate on a reply, whatever the reply setting', async () => {
+    const f = fakes()
+    chooseVisibility({visibility: 'public', audience: {kind: 'mode', mode: 'everyone'}})
+    const parent: PostView = {
+      uri: 'at://did:plc:other/app.bsky.feed.post/parent1',
+      cid: 'bafyreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy',
+      author: {did: 'did:plc:other', handle: 'other.test'},
+      record: {text: 'parent', createdAt: new Date().toISOString()},
+      indexedAt: new Date().toISOString(),
+    }
+    await sendCompose(f.bridge, {replyTo: parent}, 'a reply', undefined, [], {threadgate: [{type: 'following'}, {type: 'followers'}]})
+    expect(f.publicPostWrites()).toBe(1)
+    expect(JSON.stringify(f.writes)).not.toContain('app.bsky.feed.threadgate')
+  })
+
   it('posts an uploaded video as a video embed, with its alt text and shape', async () => {
     const f = fakes()
     chooseVisibility({visibility: 'public', audience: {kind: 'mode', mode: 'everyone'}})

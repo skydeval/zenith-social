@@ -261,7 +261,8 @@ export function PostCard(rawProps: {
           : [{type: 'nobody'} as AllowSetting]
         parts.push(whoCanReplyText(allow, props.post.author.handle))
       }
-    } else if (gate?.record) {
+    } else if (gate?.record && !(props.post.record as {reply?: unknown}).reply) {
+      /* Only a thread's first post can be gated: one on a reply (older Zenith Social versions wrote those) does nothing, so it isn't shown. */
       const allow = threadgateRecordToAllowUISetting(gate.record) as AllowSetting[]
       parts.push(whoCanReplyText(allow, props.post.author.handle, gate.lists))
     }
