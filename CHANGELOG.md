@@ -5,6 +5,14 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.92] - 2026-12-21
+
+### Fixed
+
+- Replies no longer get your default "who can reply" setting written
+  onto them, which only a thread's first post can have. Replies that
+  got one before no longer show the "Only users … can reply" line.
+
 ## [0.3.89–0.3.90] - 2026-12-20
 
 ### Added
