@@ -69,12 +69,16 @@ export function usePullRefresher(r: Refresher) {
   registerRefresher(useContext(PullRefresh)?.set, r)
 }
 
-/** Read again along with whatever the page refreshes (a profile's header, with the feed under it). */
+/* What a column's refresh button reads again besides its feed (a profile's header). */
+export const ColumnAlso = createContext<Set<() => unknown>>()
+
+/** Read again along with whatever the page refreshes (a profile's header, with the feed under it): pulled down, or the column's refresh button. */
 export function usePullAlso(f: () => unknown) {
-  const also = useContext(PullRefresh)?.also
-  if (!also) return
-  also.add(f)
-  onCleanup(() => also.delete(f))
+  for (const also of [useContext(PullRefresh)?.also, useContext(ColumnAlso)]) {
+    if (!also) continue
+    also.add(f)
+    onCleanup(() => also.delete(f))
+  }
 }
 
 /** A signal that keeps its value when the page is built again (which of its tabs is shown). */

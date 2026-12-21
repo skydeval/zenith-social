@@ -55,7 +55,7 @@ import {showError} from '../state/interactions'
 import type {SavedFeed} from '../types'
 import {ColumnBox, InColumnRoute, PostOpener, postUriFromHref} from '../state/open-post'
 import {composer, type Target} from '../state/reply'
-import {ColumnRefresh, LayerSettled, type Refresher, ScrollRoot} from '../state/scroll-root'
+import {ColumnAlso, ColumnRefresh, LayerSettled, type Refresher, ScrollRoot} from '../state/scroll-root'
 import {lensSwitches} from '../state/thread-lens'
 import {setThreadPrefs, threadParams} from '../state/threads'
 import {settings} from '../state/settings'
@@ -860,6 +860,7 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
   const [stack, setStack] = createSignal<View[]>([])
   /* What the column's refresh button does, when the column shows a feed. */
   const [refresher, setRefresher] = createSignal<Refresher>()
+  const refreshAlso = new Set<() => unknown>()
   const isPage = props.slot.kind === 'page'
   /*
    * Posts open in a new column right after this one, from every column (on
@@ -1213,7 +1214,10 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
             aria-label={`Refresh ${baseName()}`}
             aria-busy={!!refresher()?.busy()}
             title="Refresh"
-            onClick={() => refresher()?.run()}
+            onClick={() => {
+              refresher()?.run()
+              for (const f of refreshAlso) void f()
+            }}
           >
             <RefreshIcon />
           </button>
@@ -1285,6 +1289,7 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
         <InColumnRoute.Provider value={keepIn ? (path: string) => push({kind: 'route', path}) : undefined}>
         <PostOpener.Provider value={isPage ? undefined : openPost}>
           <ColumnRefresh.Provider value={setRefresher}>
+          <ColumnAlso.Provider value={refreshAlso}>
           <Layer index={props.index} under={shown() > 0} pull={props.phone} onTitle={titleSetter('base')}>
             <Switch>
               <Match when={isPage}>{props.page()}</Match>
@@ -1343,6 +1348,7 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
               </Match>
             </Switch>
           </Layer>
+          </ColumnAlso.Provider>
           </ColumnRefresh.Provider>
           <For each={stack()}>
             {(v, i) => (

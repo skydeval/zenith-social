@@ -123,7 +123,7 @@ function Reply(props: {item: ThreadItem; tree: boolean; note?: string; lens?: Le
               when={gapInfoOf(it().value.post)}
               fallback={
                 <RealPost post={it().value.post}>
-                  {(post) => <PostCard post={post} variant="reply" linked={props.linked} fromAbove={props.fromAbove} srContext={replyPlace(post, props.item.depth, props.parentHandle)} postNumber={postNumberOf(it().value)} />}
+                  {(post) => <PostCard post={post()} variant="reply" linked={props.linked} fromAbove={props.fromAbove} srContext={replyPlace(post(), props.item.depth, props.parentHandle)} postNumber={postNumberOf(it().value)} />}
                 </RealPost>
               }
             >
@@ -144,7 +144,8 @@ function Reply(props: {item: ThreadItem; tree: boolean; note?: string; lens?: Le
  * instead, or a plain "not available" row: never a blank post by
  * handle.invalid dated 1970.
  */
-function RealPost(props: {post: PostView; children: (post: PostView) => JSX.Element}) {
+/* `children` gets the post as an accessor, so a refreshed copy (new counts, new text) reaches the card. */
+function RealPost(props: {post: PostView; children: (post: () => PostView) => JSX.Element}) {
   const shown = () => {
     if (!isLensStub(props.post)) return props.post
     const kept = freshPost(props.post)
@@ -152,7 +153,7 @@ function RealPost(props: {post: PostView; children: (post: PostView) => JSX.Elem
   }
   return (
     <Show when={shown()} fallback={<div class="post post-hidden">This post isn’t available right now.</div>}>
-      {(p) => props.children(p())}
+      {(p) => props.children(p)}
     </Show>
   )
 }
@@ -585,7 +586,7 @@ export function Thread(props: {uri?: string}) {
                         <li>
                           <Show when={isPost(p()) && (p() as PostItem)} fallback={<Missing item={p()} />}>
                             {(pp) => (
-                              <Show when={gapInfoOf(pp().value.post)} fallback={<RealPost post={pp().value.post}>{(post) => <PostCard post={post} variant="parent" linked fromAbove={p().uri !== parents()[0]?.uri} postNumber={postNumberOf(pp().value)} />}</RealPost>}>
+                              <Show when={gapInfoOf(pp().value.post)} fallback={<RealPost post={pp().value.post}>{(post) => <PostCard post={post()} variant="parent" linked fromAbove={p().uri !== parents()[0]?.uri} postNumber={postNumberOf(pp().value)} />}</RealPost>}>
                                 {(gap) => <LensGap gap={gap()} queueId={lens()?.queueId} />}
                               </Show>
                             )}
@@ -596,7 +597,7 @@ export function Thread(props: {uri?: string}) {
                   </ol>
                   <div ref={focus} class="focus-anchor" classList={{chain: localRepliesTo(main().value.post.uri).length > 0}}>
                     <h2 class="sr">Post</h2>
-                    <Show when={gapInfoOf(main().value.post)} fallback={<RealPost post={main().value.post}>{(post) => <PostCard post={post} variant="focus" fromAbove={parents().length > 0} postNumber={postNumberOf(main().value)} />}</RealPost>}>
+                    <Show when={gapInfoOf(main().value.post)} fallback={<RealPost post={main().value.post}>{(post) => <PostCard post={post()} variant="focus" fromAbove={parents().length > 0} postNumber={postNumberOf(main().value)} />}</RealPost>}>
                       {(gap) => <LensGap gap={gap()} queueId={lens()?.queueId} anchor />}
                     </Show>
                     <h2 class="sr">Replies</h2>
