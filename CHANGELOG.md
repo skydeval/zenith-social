@@ -5,13 +5,20 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.3.89] - 2026-12-20
+## [0.3.89–0.3.90] - 2026-12-20
 
 ### Added
 
 - Hashtags have a menu: right-click one in a post (or long-press on a
   phone) to see its posts, see its posts by that user, post with it,
   copy it, or mute it. The hashtag page's ⋯ menu has the same options.
+
+### Fixed
+
+- Saving a draft works again when the post has a reply setting chosen.
+- Refreshing a post, by its column's refresh button or by pulling down
+  on a phone, brings in new like, repost and reply counts. A profile's
+  refresh button reads its header again too, with its follower counts.
 
 ## [0.3.64] - 2026-12-16
 
