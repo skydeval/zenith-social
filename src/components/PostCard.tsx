@@ -503,7 +503,7 @@ export function PostCard(rawProps: {
             <Show when={!editing() && props.post.record.text}>
               <Show
                 when={hasSpoilers(props.post.record.text, textFacets())}
-                fallback={<RichText text={props.post.record.text} facets={props.post.record.facets} marks />}
+                fallback={<RichText text={props.post.record.text} facets={props.post.record.facets} marks authorHandle={props.post.author.handle} />}
               >
                 <SpoilerText text={props.post.record.text} facets={textFacets()} class="post-text" />
               </Show>

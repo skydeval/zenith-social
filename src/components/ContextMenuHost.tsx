@@ -9,6 +9,7 @@ import {openRoute} from '../state/deck'
 import {leaveToBrowser, providerOf} from '../state/context-menu'
 import {showError, showMessage} from '../state/interactions'
 import {MenuList, type MenuItem} from './Menu'
+import {tagDisplay, tagMenuItems} from './tag-menu'
 
 /*
  * Catches right-clicks (and the menu key, or Shift+F10) across the app and
@@ -72,6 +73,12 @@ export function ContextMenuHost() {
       const p = providerOf(el)
       if (p && p(x, y)) {
         e.preventDefault()
+        return
+      }
+      if (el instanceof HTMLAnchorElement && el.dataset.tag) {
+        e.preventDefault()
+        const box = phone() ? undefined : el.closest<HTMLElement>('[data-box-id]')?.dataset.boxId
+        setMenu({x, y, items: tagMenuItems(el.dataset.tag, {authorHandle: el.dataset.author, from: box}), label: `${tagDisplay(el.dataset.tag)} options`, from: el})
         return
       }
       if (el instanceof HTMLAnchorElement && el.hasAttribute('href')) {

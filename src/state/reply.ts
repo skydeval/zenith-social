@@ -108,7 +108,8 @@ export async function assertPublicReplyAllowed(clients: ReplyClients, parent: Po
  * (`inColumn`): a new post as the first column, a reply or quote right
  * after the column it came from (`from`, that column's box id).
  */
-export type Target = {replyTo?: PostView; quote?: PostView; inColumn?: boolean; from?: string}
+/** `text`: what a new post starts with (Post with #tag), after any draft already there. */
+export type Target = {replyTo?: PostView; quote?: PostView; inColumn?: boolean; from?: string; text?: string}
 
 export type SendDeps = {
   clients: ReplyClients

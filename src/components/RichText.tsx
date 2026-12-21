@@ -55,7 +55,8 @@ type Item = ReturnType<typeof segments>[number] & {start: number}
  * `inline` draws a span inside other text (spoiler parts) instead of a paragraph.
  * `marks`: post text, where *italic* or _italic_, **bold**, ~~strikethrough~~, `code` and ```code blocks``` are shown styled.
  */
-export function RichText(props: {text: string; facets?: Facet[]; class?: string; inline?: boolean; marks?: boolean}) {
+/** `authorHandle`: whose post this is, for a tag's "posts by user". */
+export function RichText(props: {text: string; facets?: Facet[]; class?: string; inline?: boolean; marks?: boolean; authorHandle?: string}) {
   const read = createMemo(() => {
     const parts = segments(props.text, props.facets)
     const whole = parts.map((p) => p.text).join('')
@@ -140,7 +141,14 @@ export function RichText(props: {text: string; facets?: Facet[]; class?: string;
             </Match>
             <Match when={s.kind === 'tag' && s}>
               {(t) => (
-                <A class="tag" href={`/hashtag/${encodeURIComponent((t() as {tag: string}).tag)}`} onClick={(e) => e.stopPropagation()}>
+                /* data-tag: its right-click (or menu key) opens the tag's menu (ContextMenuHost). */
+                <A
+                  class="tag"
+                  href={`/hashtag/${encodeURIComponent((t() as {tag: string}).tag)}`}
+                  data-tag={(t() as {tag: string}).tag}
+                  data-author={props.authorHandle}
+                  onClick={(e) => e.stopPropagation()}
+                >
                   {shown(s)}
                 </A>
               )}

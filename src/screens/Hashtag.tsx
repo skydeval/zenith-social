@@ -2,6 +2,8 @@ import {useParams, useSearchParams} from '@solidjs/router'
 import {createEffect, createMemo, createUniqueId, For, Show} from 'solid-js'
 
 import {FeedList} from '../components/FeedList'
+import {Menu} from '../components/Menu'
+import {tagDisplay, tagMenuItems} from '../components/tag-menu'
 import {searchPosts} from '../horizon/extras'
 import {useApp} from '../state/api-context'
 import {createFeed} from '../state/feed'
@@ -43,6 +45,7 @@ export function Hashtag() {
             <span class="muted"> from @{search.author}</span>
           </Show>
         </h3>
+        <Menu label={`${tagDisplay(tag())} options`} items={tagMenuItems(tag(), {onPage: true})} />
       </div>
       <div class="feed-tabs" role="group" aria-label="Sort">
         <For each={tabs}>

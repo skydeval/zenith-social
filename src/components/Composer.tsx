@@ -937,7 +937,8 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
     const restore = editId ? editRestoreFor(editId) : undefined
     if (editId && !restore) clearComposerEdit()
     editing = !!restore
-    setText(composer.drafts.get(draftKey(t)) ?? '')
+    const draft = composer.drafts.get(draftKey(t)) ?? ''
+    setText(t.text ? (draft.trim() ? `${draft.trimEnd()} ${t.text}` : t.text) : draft)
     setLang(settings.languages.postLanguage)
     if (restore) {
       const [first, ...rest] = restore.record.posts
@@ -955,7 +956,11 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
         setVis(currentVisibility())
       })
     setVis(currentVisibility())
-    requestAnimationFrame(() => field?.focus())
+    requestAnimationFrame(() => {
+      field?.focus()
+      /* Started with text (Post with #tag): the cursor goes after it. */
+      if (t.text && field) field.setSelectionRange(field.value.length, field.value.length)
+    })
   })
   /* Posting as members of your plural system: the session lasts while an editor is open. */
   onCleanup(holdPostingSession(bridge.clients.did, bridge.clients.handle, bridge.clients.queryClient))
