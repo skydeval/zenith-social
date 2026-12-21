@@ -64,7 +64,25 @@ function remember(origin: string, now: number) {
   writeLocal(STORE_KEY, JSON.stringify(stored))
 }
 
+/*
+ * A request that fails outright (no answer at all: the first request to a
+ * host sometimes does) is tried twice more before it counts as failed.
+ */
 async function getJson(
+  fetchImpl: typeof fetch,
+  url: string,
+): Promise<{status: number; body: unknown}> {
+  for (let tries = 1; ; tries++) {
+    try {
+      return await getJsonOnce(fetchImpl, url)
+    } catch (e) {
+      if (tries >= 3) throw e
+      await new Promise(r => setTimeout(r, 250 * tries))
+    }
+  }
+}
+
+async function getJsonOnce(
   fetchImpl: typeof fetch,
   url: string,
 ): Promise<{status: number; body: unknown}> {
@@ -161,7 +179,8 @@ export async function pdsSupportsUmbrae(
       }
     }
   } catch {
-    supported = false
+    /* No answer at all: not a no from the server, so it isn't remembered and the next sign-in asks again. */
+    return false
   }
   if (supported) remember(origin, now)
   else negative.add(origin)
