@@ -1,6 +1,9 @@
 import {applyDraftVisibility, captureDraftVisibility, isPrivateDraft, recordDraftVisibility} from '#/horizon/private/composer/drafts'
 
+import {threadgateAllowUISettingToAllowRecordValue} from '#/state/queries/threadgate/util'
+
 import {app} from '../lexicons'
+import type {AllowSetting} from '../lib/settings-edits'
 import type {Bridge} from './bridge'
 
 /*
@@ -28,6 +31,15 @@ function deviceName() {
   const ua = navigator.userAgent
   const browser = /Firefox\//.test(ua) ? 'Firefox' : /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser'
   return `Zenith Social on ${browser}`.slice(0, 100)
+}
+
+/**
+ * The composer's reply choice as the drafts service wants it: threadgate
+ * rules, each with its `$type`. Anyone is left out (undefined), Nobody is [].
+ * The composer's own `{type: …}` shape is refused by the service.
+ */
+export function draftThreadgate(allow: AllowSetting[]): unknown[] | undefined {
+  return threadgateAllowUISettingToAllowRecordValue(allow as never) as unknown[] | undefined
 }
 
 export function toServerDraft(posts: DraftText[], threadgateAllow: unknown[] | undefined, quotesOff: boolean) {

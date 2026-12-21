@@ -78,7 +78,7 @@ import {GifPicker} from './GifPicker'
 import {Embed} from './Embed'
 import {moderatePostView} from '../lib/moderation'
 import {dragScroll} from '../lib/drag-scroll'
-import {deleteDraft, type DraftSummary, restoreDraftVisibility, saveDraft} from '../horizon/drafts'
+import {deleteDraft, draftThreadgate, type DraftSummary, restoreDraftVisibility, saveDraft} from '../horizon/drafts'
 import type {Gif} from '../horizon/gifs'
 import {gifPreviewUrl} from '../horizon/gifs'
 import {CharRing, ComposeMoreMedia} from './ComposeMoreMedia'
@@ -573,7 +573,7 @@ export function ComposeEditor(props: {entry: ComposeEntry}) {
       const g = gate()
       const id = await saveDraft(bridge, {
         posts: draftPosts(),
-        threadgateAllow: t.replyTo || !g ? undefined : (allowFrom(g) as unknown[]),
+        threadgateAllow: t.replyTo || !g ? undefined : draftThreadgate(allowFrom(g)),
         quotesOff: !t.replyTo && quotes() === false,
         id: draftId(),
       })

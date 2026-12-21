@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {fromServerDraft, toServerDraft} from './drafts'
+import {draftThreadgate, fromServerDraft, toServerDraft} from './drafts'
 
 describe('drafts', () => {
   it('writes posts, self-labels and reply and quote settings in the drafts service shape', () => {
@@ -13,6 +13,19 @@ describe('drafts', () => {
     expect(d.threadgateAllow).toEqual([{$type: 'app.bsky.feed.threadgate#followingRule'}])
     expect(d.postgateEmbeddingRules).toEqual([{$type: 'app.bsky.feed.postgate#disableRule'}])
     expect(d.deviceName.length).toBeLessThanOrEqual(100)
+  })
+
+  it('turns the composer\'s reply choice into threadgate rules the service takes', () => {
+    expect(draftThreadgate([{type: 'everybody'}])).toBeUndefined()
+    expect(draftThreadgate([{type: 'nobody'}])).toEqual([])
+    expect(draftThreadgate([{type: 'mention'}, {type: 'followers'}, {type: 'following'}, {type: 'list', list: 'at://did:plc:x/app.bsky.graph.list/1'}])).toEqual([
+      {$type: 'app.bsky.feed.threadgate#mentionRule'},
+      {$type: 'app.bsky.feed.threadgate#followerRule'},
+      {$type: 'app.bsky.feed.threadgate#followingRule'},
+      {$type: 'app.bsky.feed.threadgate#listRule', list: 'at://did:plc:x/app.bsky.graph.list/1'},
+    ])
+    const d = toServerDraft([{text: 'x'}], draftThreadgate([{type: 'everybody'}]), false) as Record<string, unknown>
+    expect('threadgateAllow' in d).toBe(false)
   })
 
   it('leaves out settings that are the defaults', () => {
