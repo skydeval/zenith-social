@@ -13,7 +13,7 @@
  * Public posts only: kryphocron and Umbrae posts live elsewhere.
  */
 
-import {type Client} from '@atproto/lex'
+import {type Client, lexParse, lexStringify, type LexValue} from '@atproto/lex'
 import {RichText} from '@bsky/sdk/richtext'
 
 import {com} from '../lexicons'
@@ -63,6 +63,16 @@ export function editTimeLeft(post: PostView, me: string | undefined, now = Date.
   if ((post as {editedAt?: string}).editedAt) return 0
   const left = postedAt(post) + EDIT_WINDOW_MS - now
   return left > 0 ? left : 0
+}
+
+/**
+ * A copy of a record to edit. Not structuredClone: a record read through the
+ * lex client holds its blob refs as CID objects, which structuredClone turns
+ * into plain objects, and the saved post then points at "[object Object]"
+ * (every edit to a post with pictures, a video or a link card was refused).
+ */
+export function copyRecord(value: Record<string, unknown>): Record<string, unknown> {
+  return lexParse(lexStringify(value as LexValue)) as Record<string, unknown>
 }
 
 type Img = {alt?: string; image?: unknown; aspectRatio?: unknown}
@@ -153,7 +163,7 @@ export async function savePostEdit(
   if (!text && !images.length && !got.value.embed) throw new EditError('empty', 'A post needs some text.')
   const rt = new RichText({text})
   await rt.detectFacets(clients.appviewClient as never)
-  const record: Record<string, unknown> = structuredClone(got.value)
+  const record: Record<string, unknown> = copyRecord(got.value)
   record.text = rt.text
   /* The post's own links, mentions and tags, moved to where they now sit (Bluesky takes no others). */
   const facets = keepFacets(String(got.value.text ?? ''), got.value.facets, rt.text, rt.facets)

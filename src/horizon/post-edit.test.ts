@@ -1,3 +1,4 @@
+import {lexParse, lexStringify} from '@atproto/lex'
 import {describe, expect, it, vi} from 'vitest'
 
 import {EDIT_WINDOW_MS, editTimeLeft, keepFacets, MIN_ACCOUNT_AGE_MS, savePostEdit} from './post-edit'
@@ -53,6 +54,31 @@ describe('savePostEdit', () => {
     expect(img.image).toEqual({ref: 'blob'})
     expect(img.aspectRatio).toEqual({width: 1, height: 1})
     expect(out.cid).toBe('cid-2')
+  })
+
+  it('keeps a picture’s blob ref intact (it was saved as "[object Object]")', async () => {
+    const link = 'bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku'
+    const json = JSON.stringify({
+      $type: 'app.bsky.feed.post',
+      text: 'a picture',
+      createdAt: '2026-12-05T00:00:00.000Z',
+      embed: {$type: 'app.bsky.embed.images', images: [{alt: '', image: {$type: 'blob', ref: {$link: link}, mimeType: 'image/jpeg', size: 1234}}]},
+    })
+    let put: Record<string, unknown> | undefined
+    const pdsClient = {
+      call: vi.fn(async (_m: unknown, input: Record<string, unknown>) => {
+        if ('record' in input) {
+          put = input.record as Record<string, unknown>
+          return {cid: 'cid-2'}
+        }
+        /* As the lex client hands it over: the ref is a CID object. */
+        return {value: lexParse(json), cid: 'cid-1'}
+      }),
+    }
+    await savePostEdit({pdsClient, appviewClient: {}} as never, post(), {text: 'a picture, edited', alts: ['alt']})
+    const sent = JSON.parse(lexStringify(put as never)) as {embed: {images: {alt: string; image: {ref: {$link: string}}}[]}}
+    expect(sent.embed.images[0]!.image.ref.$link).toBe(link)
+    expect(sent.embed.images[0]!.alt).toBe('alt')
   })
 
   it('refuses when the post changed since it was opened', async () => {
