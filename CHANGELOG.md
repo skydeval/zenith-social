@@ -5,10 +5,11 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.3.92–0.3.93] - 2026-12-21
+## [0.3.92–0.3.94] - 2026-12-21
 
 ### Fixed
 
+- Editing a post with pictures, a video or a link card failed to save.
 - Signing in could leave out Umbrae when the first check of your
   server got no answer. It now tries again.
 - Replies no longer get your default "who can reply" setting written
