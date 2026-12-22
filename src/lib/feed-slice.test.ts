@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 
 import type {FeedItem, PostView} from '../types'
-import {sliceOf, trimSlices} from './feed-slice'
+import {parentUnavailable, replyParentAuthor, sliceOf, trimSlices} from './feed-slice'
 
 const author = {did: 'did:plc:a', handle: 'a.test'}
 const post = (uri: string, parent?: string): PostView =>
@@ -48,5 +48,36 @@ describe('feed slice trimming', () => {
     expect(t.get(a)).toEqual({root: true, gap: false, parent: true, hidden: false})
     expect(t.get(b)).toEqual({root: false, gap: false, parent: true, hidden: false})
     expect(t.get(again)?.hidden).toBe(true)
+  })
+})
+
+describe('a reply without its parent above it', () => {
+  const other = {did: 'did:plc:b', handle: 'b.test'}
+  const parent = {...post('at://did:plc:b/app.bsky.feed.post/x'), author: other} as PostView
+  const reply = post('at://did:plc:a/app.bsky.feed.post/p', 'at://did:plc:b/app.bsky.feed.post/x')
+
+  it('names the parent’s author when the feed brought it', () => {
+    expect(replyParentAuthor({post: reply, reply: {parent, root: parent}})).toEqual(other)
+    expect(parentUnavailable({post: reply, reply: {parent, root: parent}})).toBe(false)
+  })
+
+  it('names the DID from the record when the feed brought nothing (search, quotes, saved)', () => {
+    expect(replyParentAuthor({post: reply})).toBe('did:plc:b')
+    expect(parentUnavailable({post: reply})).toBe(false)
+    const hidden = post('at:space/did:plc:o/tools.umbrae.space/g/did:plc:a/tools.umbrae.post/p', 'at:space/did:plc:o/tools.umbrae.space/g/did:plc:c/tools.umbrae.post/x')
+    expect(replyParentAuthor({post: hidden})).toBe('did:plc:c')
+  })
+
+  it('says the parent isn’t available when it came blocked or not found', () => {
+    const blocked = {$type: 'app.bsky.feed.defs#blockedPost', uri: 'at://did:plc:b/app.bsky.feed.post/x', blocked: true}
+    const item = {post: reply, reply: {parent: blocked, root: blocked}} as unknown as FeedItem
+    expect(parentUnavailable(item)).toBe(true)
+    expect(replyParentAuthor(item)).toBeUndefined()
+  })
+
+  it('is nothing for a post that isn’t a reply', () => {
+    const plain = post('at://did:plc:a/app.bsky.feed.post/q')
+    expect(replyParentAuthor({post: plain})).toBeUndefined()
+    expect(parentUnavailable({post: plain})).toBe(false)
   })
 })

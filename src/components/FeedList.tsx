@@ -5,13 +5,14 @@ import {nextShowNewColour, showNewColour} from '../state/backdrop-colours'
 
 import type {Feed, FeedPage} from '../state/feed'
 import {useColumnRefresher, useScrollRoot} from '../state/scroll-root'
-import {isPostView, type FeedItem} from '../types'
+import {type FeedItem, type ProfileBasic} from '../types'
+import {handleOf} from '../state/handles'
 import {focusAfter, focusNow} from '../lib/focus'
 import {announceDeck} from '../state/deck'
 import {scrollBehavior} from '../lib/motion'
 import {A} from '@solidjs/router'
 
-import {type Slice, sliceOf, trimSlices} from '../lib/feed-slice'
+import {parentUnavailable, replyParentAuthor, type Slice, sliceOf, trimSlices} from '../lib/feed-slice'
 import {postPath} from '../lib/paths'
 import {PostCard} from './PostCard'
 import {VirtualRow} from './VirtualRow'
@@ -23,9 +24,12 @@ import {VirtualRow} from './VirtualRow'
  */
 const PREFETCH_MARGIN = '1600px'
 
-function parentAuthor(item: FeedItem) {
-  const p = item.reply?.parent
-  return isPostView(p) ? p.author : undefined
+/* Who a reply answers when its parent isn't shown above it: the post's author, else by handle once it's looked up (feed-slice). */
+function replyAuthor(item: FeedItem): ProfileBasic | undefined {
+  const who = replyParentAuthor(item)
+  if (typeof who !== 'string') return who
+  const handle = handleOf(who)
+  return handle ? ({did: who, handle} as ProfileBasic) : undefined
 }
 
 
@@ -259,8 +263,12 @@ export function FeedList(props: {feed: Feed; label: string; empty?: string; live
              */
             const slice = sliceFor(item)
             const trim = () => trims().get(item)
+            const parentShown = () => !!trim()?.parent && !!slice.parent
             const card = () => (
               <Show when={!trim()?.hidden}>
+                <Show when={!parentShown() && parentUnavailable(item)}>
+                  <p class="post-replyto pad-x reply-parent-missing">Replying to a post that isn’t available</p>
+                </Show>
                 <Show when={trim()?.root && slice.root}>{(r) => <PostCard post={r()} linked postNumber={slice.numbers.root} />}</Show>
                 <Show when={trim()?.gap}>
                   <A class="feed-thread-gap" href={postPath(item.post.uri)}>
@@ -272,11 +280,11 @@ export function FeedList(props: {feed: Feed; label: string; empty?: string; live
                 <PostCard
                   post={item.post}
                   acrossBlock={(item as {acrossBlock?: boolean}).acrossBlock}
-                  fromAbove={(!!trim()?.parent && !!slice.parent) || (!!trim()?.root && !!slice.root)}
+                  fromAbove={parentShown() || (!!trim()?.root && !!slice.root)}
                   repostedBy={item.reason?.$type === 'app.bsky.feed.defs#reasonRepost' ? item.reason.by : undefined}
                   repostUri={item.reason?.$type === 'app.bsky.feed.defs#reasonRepost' ? (item.reason as {uri?: string}).uri : undefined}
                   pinned={item.reason?.$type === 'app.bsky.feed.defs#reasonPin'}
-                  replyTo={slice.parent ? undefined : parentAuthor(item)}
+                  replyTo={parentShown() ? undefined : replyAuthor(item)}
                   postNumber={slice.numbers.post}
                   feedContext={(item as {feedContext?: string}).feedContext}
                   reqId={(item as {reqId?: string}).reqId}

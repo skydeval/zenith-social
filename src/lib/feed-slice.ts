@@ -1,4 +1,4 @@
-import {isPostView, type FeedItem, type PostView} from '../types'
+import {isPostView, type FeedItem, type PostView, type ProfileBasic} from '../types'
 
 /*
  * A reply in a feed with the thread around it: the thread's first post, then
@@ -77,3 +77,28 @@ export function trimSlices(items: readonly FeedItem[], sliceFor: (item: FeedItem
   }
   return out
 }
+
+/*
+ * A reply whose parent isn't shown above it (shown higher up already, or not
+ * brought by the feed) still says it's a reply: "Replying to" who it
+ * answers, or that the post it answers isn't available.
+ */
+const recordParentUri = (item: FeedItem) => (item.post.record.reply as {parent?: {uri?: string}} | undefined)?.parent?.uri
+
+/**
+ * Who a reply answers: the parent's author when the feed brought the post, or
+ * its DID from the reply's own record when the feed brought nothing (search,
+ * quotes, saved posts); undefined when the post isn't a reply, or its parent
+ * came blocked or not found.
+ */
+export function replyParentAuthor(item: FeedItem): ProfileBasic | string | undefined {
+  const p = item.reply?.parent
+  if (isPostView(p)) return p.author
+  if (p) return undefined
+  const uri = recordParentUri(item)
+  if (!uri) return undefined
+  return /^at:\/\/(did:[^/]+)\//.exec(uri)?.[1] ?? /^at:space\/[^/]+\/[^/]+\/[^/]+\/(did:[^/]+)\//.exec(uri)?.[1]
+}
+
+/** The reply's parent came blocked or not found. */
+export const parentUnavailable = (item: FeedItem) => !!recordParentUri(item) && !!item.reply?.parent && !isPostView(item.reply.parent)
