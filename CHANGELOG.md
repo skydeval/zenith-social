@@ -5,6 +5,15 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.96] - 2026-12-22
+
+### Fixed
+
+- Replies show that they're replies everywhere. In search results, quotes
+  and saved posts, and when the post they answer was already shown higher
+  up a feed, they say who they're replying to, or that the post they
+  answer isn't available.
+
 ## [0.3.92–0.3.94] - 2026-12-21
 
 ### Fixed
