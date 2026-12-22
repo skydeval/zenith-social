@@ -179,6 +179,12 @@ export function MenuList(props: {
   at?: MenuPoint
   onClose: (refocus: boolean) => void
   keep?: Element
+  /**
+   * The button held to open it. The rest of that press (the right-click a
+   * phone's long press sends, and the tap its release can send) lands on
+   * the button and doesn't close the menu; the next press does.
+   */
+  opener?: Element
   /** Opened with Up: focus starts on the last item. */
   fromEnd?: boolean
 }) {
@@ -250,8 +256,13 @@ export function MenuList(props: {
   const onDoc = (e: Event) => {
     const t = e.target as Node
     if (list?.contains(t) || props.keep?.contains(t)) return
+    if (sameHold && props.opener?.contains(t)) return
     props.onClose(false)
   }
+  /* Until a new press starts, what lands on the held button is still the hold's. */
+  let sameHold = !!props.opener
+  const onPress = () => (sameHold = false)
+  document.addEventListener('pointerdown', onPress, true)
   document.addEventListener('mousedown', onDoc, true)
   document.addEventListener('contextmenu', onDoc, true)
   /* At a point, it's left behind by a scroll; its own list scrolling (a tall menu) doesn't count. */
@@ -260,6 +271,7 @@ export function MenuList(props: {
   onCleanup(() => {
     document.removeEventListener('mousedown', onDoc, true)
     document.removeEventListener('contextmenu', onDoc, true)
+    document.removeEventListener('pointerdown', onPress, true)
     document.removeEventListener('scroll', onScroll, {capture: true})
   })
   const onKey = (e: KeyboardEvent) => {

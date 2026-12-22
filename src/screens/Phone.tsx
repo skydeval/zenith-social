@@ -379,21 +379,23 @@ function PhoneDock(props: {me?: Me; accountItems: () => MenuItem[]; onTab: (t: P
    * tap, nor bring up the phone's own menu.
    */
   let holdTimer = 0
-  let heldAt = 0
+  /* The press in progress opened the menu: its release's tap doesn't also open the profile. */
+  let heldPress = false
   const accountHold = (on: boolean) =>
     on && inApp()
       ? {
           onPointerDown: (e: PointerEvent) => {
+            heldPress = false
             if (e.pointerType !== 'touch') return
             const el = e.currentTarget as HTMLElement
             const x = e.clientX
             const y = e.clientY
             clearTimeout(holdTimer)
             holdTimer = window.setTimeout(() => {
-              heldAt = Date.now()
+              heldPress = true
               navigator.vibrate?.(25)
               const r = el.getBoundingClientRect()
-              openContextMenu({x: r.right, y: r.bottom, alignRight: true, above: r.top, items: props.accountItems(), label: 'Accounts', from: el})
+              openContextMenu({x: r.right, y: r.bottom, alignRight: true, above: r.top, items: props.accountItems(), label: 'Accounts', from: el, held: true})
             }, HOLD_MS)
             const stop = (ev: PointerEvent) => {
               if (ev.type === 'pointermove' && Math.hypot(ev.clientX - x, ev.clientY - y) < 10) return
@@ -410,8 +412,8 @@ function PhoneDock(props: {me?: Me; accountItems: () => MenuItem[]; onTab: (t: P
         }
       : {}
   const held = () => {
-    const was = heldAt > 0 && Date.now() - heldAt < 800
-    heldAt = 0
+    const was = heldPress
+    heldPress = false
     return was
   }
   const Tab = (t: {tab: PhoneTab; label: string; icon: () => JSX.Element; count?: () => number; cap?: number; atLeast?: () => boolean; accounts?: boolean}) => (
