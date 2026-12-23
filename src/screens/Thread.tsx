@@ -462,7 +462,7 @@ export function Thread(props: {uri?: string}) {
    */
   const focusNext = createMemo(() => {
     const a = anchor()
-    if (!a || threadParams().view === 'tree') return undefined
+    if (!a) return undefined
     const first = replies()[0]
     if (!first || first.depth !== 1) return undefined
     const next = opNext(items() as never, a.uri)
@@ -622,7 +622,7 @@ export function Thread(props: {uri?: string}) {
                   </div>
                   <ol class="replies" classList={{'tree-view': tree()}}>
                     <KeyedFor each={settled() ? replies() : []} by={(r) => r.uri}>
-                      {(r) => <Reply item={r()} tree={tree()} note={branchNotes().get(r().uri)} lens={lens()} linked={chained().has(r().uri)} fromAbove={!tree() && (continued().has(r().uri) || r().uri === focusNext())} number={numbers().get(r().uri)} rails={tree() ? rails().get(r().uri) : undefined} parentHandle={handleOf()} />}
+                      {(r) => <Reply item={r()} tree={tree()} note={branchNotes().get(r().uri)} lens={lens()} linked={chained().has(r().uri)} fromAbove={(!tree() && continued().has(r().uri)) || r().uri === focusNext()} number={numbers().get(r().uri)} rails={tree() ? rails().get(r().uri) : undefined} parentHandle={handleOf()} />}
                     </KeyedFor>
                   </ol>
                   <Show when={thread()?.hasOtherReplies && !others()}>

@@ -665,8 +665,10 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .tree-view .thread-reply.tree { --step: 36px; position: relative; padding-left: calc(var(--indent, 0) * var(--step)); }
 .tree-view .thread-reply.tree > .post { border-bottom: 0; }
 .tree-view .thread-reply.tree[style*="--indent: 0"] { border-top: 1px solid var(--line); }
-.tree-pass { position: absolute; top: 0; bottom: 0; left: calc(var(--at) * var(--step, 36px) + 35px); width: 2px; background: var(--line); pointer-events: none; }
-.tree-elbow { position: absolute; top: 0; height: 32px; left: calc(var(--at) * var(--step, 36px) + 35px); width: calc(var(--step, 36px) - 19px); border-left: 2px solid var(--line); border-bottom: 2px solid var(--line); border-bottom-left-radius: 10px; pointer-events: none; }
+/* The opened post's only reply (or its author carrying on) is joined to it by the line, with no rule between. */
+.tree-view .thread-reply.tree[style*="--indent: 0"]:has(.post.from-above) { border-top: 0; }
+.tree-pass { position: absolute; top: 0; bottom: 0; left: calc(var(--at) * var(--step, 36px) + 35px); width: 2px; background: var(--thread-line); pointer-events: none; }
+.tree-elbow { position: absolute; top: 0; height: 32px; left: calc(var(--at) * var(--step, 36px) + 35px); width: calc(var(--step, 36px) - 19px); border-left: 2px solid var(--thread-line); border-bottom: 2px solid var(--thread-line); border-bottom-left-radius: 10px; pointer-events: none; }
 .tree-pass.below { top: 32px; }
 .more-replies { display: block; padding: 6px 16px 10px; font-size: calc(0.875rem * var(--fs)); }
 .reply-note { margin: 6px 16px 0; font-size: calc(0.8125rem * var(--fs)); }
