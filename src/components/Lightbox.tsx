@@ -7,6 +7,8 @@ import {provideContextMenu} from '../state/context-menu'
 import {showError, showMessage} from '../state/interactions'
 import {openContextMenu} from './ContextMenuHost'
 import {reducedMotion} from '../lib/motion'
+import {phone} from '../lib/phone'
+import {phoneViewerShown} from '../state/phone-nav'
 
 /*
  * One image viewer for the whole app, in a native modal <dialog> (focus
@@ -70,9 +72,14 @@ export function Lightbox() {
     return best
   }
 
+  /* On a phone, Back closes it (not the page under it). */
+  let closedOtherwise: (() => void) | undefined
   createEffect(() => {
     if (!dialog) return
-    if (state.images().length && !dialog.open) dialog.showModal()
+    if (state.images().length && !dialog.open) {
+      dialog.showModal()
+      if (phone()) closedOtherwise = phoneViewerShown(() => state.setImages([]))
+    }
     if (!state.images().length && dialog.open) dialog.close()
   })
   /* Opened: start at the image that was clicked, without sliding there. */
@@ -277,7 +284,11 @@ export function Lightbox() {
         if (e.key === 'ArrowRight') (e.preventDefault(), go(1))
         else if (e.key === 'ArrowLeft') (e.preventDefault(), go(-1))
       }}
-      onClose={() => state.setImages([])}
+      onClose={() => {
+        state.setImages([])
+        closedOtherwise?.()
+        closedOtherwise = undefined
+      }}
     >
       <div
         ref={strip}

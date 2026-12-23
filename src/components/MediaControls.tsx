@@ -5,6 +5,8 @@ import {showError, showMessage} from '../state/interactions'
 import {saveBlob} from '../lib/save-blob'
 import {openContextMenu} from './ContextMenuHost'
 import {formatTime} from '../lib/media-time'
+import {phone} from '../lib/phone'
+import {phoneViewerShown} from '../state/phone-nav'
 import type {MenuItem} from './Menu'
 
 /*
@@ -96,9 +98,22 @@ export function MediaControls(props: {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
     else void f.requestFullscreen?.().catch(() => {})
   }
-  const onFull = () => setFull(!!document.fullscreenElement && document.fullscreenElement === props.frame())
+  /* On a phone, Back leaves full screen (not the page under it). */
+  let leftOtherwise: (() => void) | undefined
+  const onFull = () => {
+    const now = !!document.fullscreenElement && document.fullscreenElement === props.frame()
+    setFull(now)
+    if (now && phone() && !leftOtherwise) leftOtherwise = phoneViewerShown(() => void document.exitFullscreen().catch(() => {}))
+    else if (!now && leftOtherwise) {
+      leftOtherwise()
+      leftOtherwise = undefined
+    }
+  }
   document.addEventListener('fullscreenchange', onFull)
-  onCleanup(() => document.removeEventListener('fullscreenchange', onFull))
+  onCleanup(() => {
+    document.removeEventListener('fullscreenchange', onFull)
+    leftOtherwise?.()
+  })
 
   const items = (): MenuItem[] => {
     const extra = props.extra?.() ?? []

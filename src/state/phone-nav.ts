@@ -171,3 +171,25 @@ export function phonePushed(box: string) {
 
 /** The app's own Back: the browser's, so both stay in step. */
 export const phoneBack = () => history.back()
+
+/**
+ * A viewer over everything (an image, a full-screen video): Back closes it
+ * instead of leaving the page under it. Returns what to call when it closes
+ * some other way, which takes its Back step away again.
+ */
+export function phoneViewerShown(hide: () => void): () => void {
+  let open = true
+  phoneOverShown(
+    () => {
+      if (!open) return
+      open = false
+      hide()
+    },
+    () => {},
+  )
+  return () => {
+    if (!open) return
+    open = false
+    phoneBack()
+  }
+}
