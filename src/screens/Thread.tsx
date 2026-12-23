@@ -455,12 +455,19 @@ export function Thread(props: {uri?: string}) {
   }
   /* The thread's own posts numbered 1/N (counted here when the answer doesn't number them, as Thread Lens's doesn't). */
   const numbers = createMemo(() => opNumbers(items() as never))
-  /* The main post's author carries on right below it: a line joins them, as one joins a parent to the main post. */
+  /*
+   * A line joins the main post to the reply right below it, as one joins a
+   * parent to the main post: when that's its author carrying on, or its only
+   * reply (one conversation then reads the same whichever post is opened).
+   */
   const focusNext = createMemo(() => {
     const a = anchor()
     if (!a || threadParams().view === 'tree') return undefined
+    const first = replies()[0]
+    if (!first || first.depth !== 1) return undefined
     const next = opNext(items() as never, a.uri)
-    return next && replies()[0]?.uri === next ? next : undefined
+    if (next) return first.uri === next ? next : undefined
+    return replies().filter((r) => r.depth === 1).length === 1 ? first.uri : undefined
   })
   /* Tree view: each reply's branch lines (depths capped, as the indent is). */
   const rails = createMemo(() => {
