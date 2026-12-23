@@ -5,10 +5,14 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.3.96] - 2026-12-22
+## [0.3.96–0.3.97] - 2026-12-22
 
 ### Fixed
 
+- Moderation lists in Settings shows the lists you subscribe to (muting
+  or blocking), not only the ones you made.
+- On a phone, Back closes a picture or a full-screen video instead of
+  leaving the page under it.
 - Replies show that they're replies everywhere. In search results, quotes
   and saved posts, and when the post they answer was already shown higher
   up a feed, they say who they're replying to, or that the post they
