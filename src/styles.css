@@ -1273,6 +1273,9 @@ a.tag:hover { text-decoration: underline; }
 /* Hung from the avatar's own row, so nothing over it (Reposted by, the bar of a post shown after its cover) can slide the line under the avatar. */
 .post.linked > .post-grid { position: relative; }
 .post.linked > .post-grid::before { content: ""; position: absolute; left: 19px; top: 44px; bottom: -12px; width: 2px; background: var(--thread-line); pointer-events: none; }
+/* The main post (a 48px picture) joined to its author's next post. */
+.post-focus.linked { border-bottom: 0; padding-bottom: 4px; }
+.post-focus.linked > .post-grid::before { left: 23px; top: 52px; }
 /* A post in a chain that's covered, or shown with its bar: the words keep to the text's side, and the line goes past them where the avatars are. */
 .post.from-above > .post-rehide { position: relative; margin-left: 52px; }
 .post.from-above > .post-rehide::before { content: ""; position: absolute; left: -33px; top: -12px; bottom: -4px; width: 2px; background: var(--thread-line); pointer-events: none; }

@@ -11,7 +11,8 @@ import {LENS_REFRESH_MS, lensWanted, reselectLens, watchLens} from '../state/thr
 import {ignoringBlocks, prefetchUnblocked} from '../state/reveal-mode'
 import {offersAster} from '#/horizon/thread-lens/aster'
 import {LocalReplies} from '../components/LocalReplies'
-import {PostCard, postNumberOf} from '../components/PostCard'
+import {PostCard, postNumberOf, type PostNumber} from '../components/PostCard'
+import {opNext, opNumbers} from '../lib/op-thread'
 import {isLensStub} from '../lib/lens-stub'
 import {freshPost} from '../state/post-fresh'
 import {displayName, postPath, postUri, privatePostUri} from '../lib/paths'
@@ -89,7 +90,7 @@ function Missing(props: {item: ThreadItem}) {
 type Lens = {state?: LensState; queueId?: string; below: number}
 
 /** `linked`: in linear view, the next reply answers this one, so a line runs from this avatar down to it. */
-function Reply(props: {item: ThreadItem; tree: boolean; note?: string; lens?: Lens; linked?: boolean; fromAbove?: boolean; rails?: TreeRails; parentHandle?: (uri: string | undefined) => string | undefined}) {
+function Reply(props: {item: ThreadItem; tree: boolean; note?: string; lens?: Lens; linked?: boolean; fromAbove?: boolean; rails?: TreeRails; parentHandle?: (uri: string | undefined) => string | undefined; number?: PostNumber}) {
   const depth = () => Math.max(0, props.item.depth - 1)
   /* Thread Lens: the lens's own row for more replies under this post. */
   return (
@@ -123,7 +124,7 @@ function Reply(props: {item: ThreadItem; tree: boolean; note?: string; lens?: Le
               when={gapInfoOf(it().value.post)}
               fallback={
                 <RealPost post={it().value.post}>
-                  {(post) => <PostCard post={post()} variant="reply" linked={props.linked} fromAbove={props.fromAbove} srContext={replyPlace(post(), props.item.depth, props.parentHandle)} postNumber={postNumberOf(it().value)} />}
+                  {(post) => <PostCard post={post()} variant="reply" linked={props.linked} fromAbove={props.fromAbove} srContext={replyPlace(post(), props.item.depth, props.parentHandle)} postNumber={props.number ?? postNumberOf(it().value)} />}
                 </RealPost>
               }
             >
@@ -452,6 +453,15 @@ export function Thread(props: {uri?: string}) {
       bridge.clients.did,
     )
   }
+  /* The thread's own posts numbered 1/N (counted here when the answer doesn't number them, as Thread Lens's doesn't). */
+  const numbers = createMemo(() => opNumbers(items() as never))
+  /* The main post's author carries on right below it: a line joins them, as one joins a parent to the main post. */
+  const focusNext = createMemo(() => {
+    const a = anchor()
+    if (!a || threadParams().view === 'tree') return undefined
+    const next = opNext(items() as never, a.uri)
+    return next && replies()[0]?.uri === next ? next : undefined
+  })
   /* Tree view: each reply's branch lines (depths capped, as the indent is). */
   const rails = createMemo(() => {
     const list = replies()
@@ -586,7 +596,7 @@ export function Thread(props: {uri?: string}) {
                         <li>
                           <Show when={isPost(p()) && (p() as PostItem)} fallback={<Missing item={p()} />}>
                             {(pp) => (
-                              <Show when={gapInfoOf(pp().value.post)} fallback={<RealPost post={pp().value.post}>{(post) => <PostCard post={post()} variant="parent" linked fromAbove={p().uri !== parents()[0]?.uri} postNumber={postNumberOf(pp().value)} />}</RealPost>}>
+                              <Show when={gapInfoOf(pp().value.post)} fallback={<RealPost post={pp().value.post}>{(post) => <PostCard post={post()} variant="parent" linked fromAbove={p().uri !== parents()[0]?.uri} postNumber={numbers().get(pp().uri) ?? postNumberOf(pp().value)} />}</RealPost>}>
                                 {(gap) => <LensGap gap={gap()} queueId={lens()?.queueId} />}
                               </Show>
                             )}
@@ -597,7 +607,7 @@ export function Thread(props: {uri?: string}) {
                   </ol>
                   <div ref={focus} class="focus-anchor" classList={{chain: localRepliesTo(main().value.post.uri).length > 0}}>
                     <h2 class="sr">Post</h2>
-                    <Show when={gapInfoOf(main().value.post)} fallback={<RealPost post={main().value.post}>{(post) => <PostCard post={post()} variant="focus" fromAbove={parents().length > 0} postNumber={postNumberOf(main().value)} />}</RealPost>}>
+                    <Show when={gapInfoOf(main().value.post)} fallback={<RealPost post={main().value.post}>{(post) => <PostCard post={post()} variant="focus" fromAbove={parents().length > 0} linked={!!focusNext()} postNumber={numbers().get(main().uri) ?? postNumberOf(main().value)} />}</RealPost>}>
                       {(gap) => <LensGap gap={gap()} queueId={lens()?.queueId} anchor />}
                     </Show>
                     <h2 class="sr">Replies</h2>
@@ -605,7 +615,7 @@ export function Thread(props: {uri?: string}) {
                   </div>
                   <ol class="replies" classList={{'tree-view': tree()}}>
                     <KeyedFor each={settled() ? replies() : []} by={(r) => r.uri}>
-                      {(r) => <Reply item={r()} tree={tree()} note={branchNotes().get(r().uri)} lens={lens()} linked={chained().has(r().uri)} fromAbove={!tree() && continued().has(r().uri)} rails={tree() ? rails().get(r().uri) : undefined} parentHandle={handleOf()} />}
+                      {(r) => <Reply item={r()} tree={tree()} note={branchNotes().get(r().uri)} lens={lens()} linked={chained().has(r().uri)} fromAbove={!tree() && (continued().has(r().uri) || r().uri === focusNext())} number={numbers().get(r().uri)} rails={tree() ? rails().get(r().uri) : undefined} parentHandle={handleOf()} />}
                     </KeyedFor>
                   </ol>
                   <Show when={thread()?.hasOtherReplies && !others()}>
