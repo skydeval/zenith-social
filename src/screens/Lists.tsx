@@ -1,4 +1,5 @@
 import {ownGroups} from '../state/umbrae-groups'
+import {mergeModLists} from '../lib/mod-lists'
 import {myCommunities} from '../state/umbrae-communities'
 import {type AtUriString, type DidString} from '@atproto/syntax'
 import {blockActorList, muteActorList, unblockActorList, unmuteActorList} from '@bsky/sdk'
@@ -58,7 +59,7 @@ type ListView = {
   viewer?: {muted?: boolean; blocked?: string}
 }
 
-function ListRow(props: {list: ListView}) {
+function ListRow(props: {list: ListView; byOther?: boolean}) {
   return (
     <li class="person">
       <A href={feedPath('list', props.list.uri)} class="person-link">
@@ -68,12 +69,32 @@ function ListRow(props: {list: ListView}) {
           <span class="handle">
             {props.list.purpose === MOD ? 'Moderation list' : 'User list'} · {props.list.listItemCount ?? 0} {props.list.listItemCount === 1 ? 'person' : 'people'}
           </span>
+          <Show when={props.byOther}>
+            <span class="handle">
+              by @{props.list.creator.handle}
+              {props.list.viewer?.blocked ? ' · Blocking' : props.list.viewer?.muted ? ' · Muting' : ''}
+            </span>
+          </Show>
           <Show when={props.list.description}>{(d) => <span class="person-bio">{d()}</span>}</Show>
         </span>
       </A>
     </li>
   )
 }
+
+/** Every page of a list call. */
+async function allLists(get: (cursor?: string) => Promise<{lists: ListView[]; cursor?: string}>): Promise<ListView[]> {
+  const out: ListView[] = []
+  let cursor: string | undefined
+  for (let i = 0; i < 10; i++) {
+    const r = await get(cursor)
+    out.push(...r.lists)
+    cursor = r.cursor
+    if (!cursor) break
+  }
+  return out
+}
+
 
 /** Also used by the composer's New reply list. */
 export function ListEditor(props: {
@@ -377,19 +398,16 @@ export function MyLists(props: {kind: 'all' | 'mod'}) {
   const {bridge} = useApp()
   const navigate = useNavigate()
   const [creating, setCreating] = createSignal(false)
+  /* Moderation lists: yours, and everyone else's you subscribe to (a subscription that fails to load leaves yours shown). */
   const [lists, {refetch}] = createResource(async () => {
-    const out: ListView[] = []
-    let cursor: string | undefined
-    for (let i = 0; i < 10; i++) {
-      const r = (await bridge.clients.appviewClient.call(app.bsky.graph.getLists, {actor: bridge.clients.did as never, limit: 100, cursor} as never)) as unknown as {
-        lists: ListView[]
-        cursor?: string
-      }
-      out.push(...r.lists)
-      cursor = r.cursor
-      if (!cursor) break
-    }
-    return out
+    const av = bridge.clients.appviewClient
+    type Page = {lists: ListView[]; cursor?: string}
+    const own = allLists((cursor) => av.call(app.bsky.graph.getLists, {actor: bridge.clients.did as never, limit: 100, cursor} as never) as unknown as Promise<Page>)
+    if (props.kind !== 'mod') return own
+    const sub = (nsid: typeof app.bsky.graph.getListMutes | typeof app.bsky.graph.getListBlocks) =>
+      allLists((cursor) => av.call(nsid as never, {limit: 100, cursor} as never) as unknown as Promise<Page>).catch(() => [] as ListView[])
+    const [mine, blocks, mutes] = await Promise.all([own, sub(app.bsky.graph.getListBlocks), sub(app.bsky.graph.getListMutes)])
+    return mergeModLists(mine, blocks, mutes)
   })
   const shown = () => (lists.error ? [] : (lists() ?? []).filter((l) => (props.kind === 'mod' ? l.purpose === MOD : l.purpose === CURATE)))
   const title = () => (props.kind === 'mod' ? 'Moderation lists' : 'Lists')
@@ -413,7 +431,7 @@ export function MyLists(props: {kind: 'all' | 'mod'}) {
       <Show when={!lists.loading} fallback={<p class="muted pad">Loading…</p>}>
         <Show when={shown().length} fallback={<p class="muted pad">{lists.error ? 'Couldn’t load your lists.' : 'You have no lists.'}</p>}>
           <ul class="people" aria-label={title()}>
-            <For each={shown()}>{(l) => <ListRow list={l} />}</For>
+            <For each={shown()}>{(l) => <ListRow list={l} byOther={l.creator.did !== bridge.clients.did} />}</For>
           </ul>
         </Show>
       </Show>
