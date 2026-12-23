@@ -5,10 +5,12 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.3.96–0.3.98] - 2026-12-23
+## [0.3.96–0.3.99] - 2026-12-23
 
 ### Fixed
 
+- A thread's own posts show their 1/N numbers again, and an opened post
+  is joined by a line to its author's next post in the thread.
 - The share and ⋯ buttons under a post sat slightly out of line with the
   others.
 - Moderation lists in Settings shows the lists you subscribe to (muting
