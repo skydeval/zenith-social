@@ -1729,6 +1729,9 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .post-actions .icon { width: 20px; height: 20px; }
 .post-actions .act { min-height: 40px; padding: 8px 6px; }
 .post-actions .menu-btn { min-width: 0; min-height: 40px; padding: 8px 6px; font-size: calc(1.125rem * var(--fs)); }
+/* Share and ⋯ centred like the other actions (not sat on a text line). */
+.post-actions > .menu { display: flex; align-items: center; }
+.post-actions .menu-btn { display: inline-flex; align-items: center; justify-content: center; height: 40px; line-height: 1; }
 .act:has(+ .act-count) { min-width: 0; padding-right: 0; }
 .act-count { display: inline-flex; align-items: center; min-height: 40px; margin-left: -2px; padding: 8px 5px 8px 3px; border-radius: 999px; color: inherit; font-variant-numeric: tabular-nums; }
 /* Reply, repost, quote and like close together; save, share and ⋯ together at the end. */
