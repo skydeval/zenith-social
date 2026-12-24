@@ -1473,7 +1473,8 @@ a.tag:hover { text-decoration: underline; }
 .col-live { display: inline-flex; align-items: center; gap: 4px; margin-right: 4px; padding: 3px 6px; border-radius: 8px; font-size: calc(0.8125rem * var(--fs)); font-weight: 600; color: var(--muted); cursor: pointer; }
 .col-live:hover { color: var(--fg); }
 .col-live:has(input:checked) { color: var(--accent); }
-.notif-new { position: sticky; top: 0; z-index: 3; height: 0; display: flex; justify-content: center; overflow: visible; }
+/* No height of its own, so the pill floats over the list; flex-start keeps the pill its own height instead of squashing it to the row's 0. */
+.notif-new { position: sticky; top: 0; z-index: 3; height: 0; display: flex; justify-content: center; align-items: flex-start; overflow: visible; }
 /* The phone's round arrow and its count (phone.css): not on the desktop's pill. */
 .notif-new-btn .new-up, .notif-new-btn .new-count { display: none; }
 .notif-new-btn { margin-top: 8px; display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.2); }
