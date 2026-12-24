@@ -118,6 +118,32 @@ describe('taking part as though there were no ban', () => {
     expect(ids(await call<Page>(app.bsky.notification.listNotifications, {limit: 50, reasons: ['repost']}))).toContain('2')
   })
 
+  it('keeps their notification in the list when prism answers slowly, from a cold start and on every read after', async () => {
+    Object.assign(REFRACT_MORE, {waitMs: 5, coldMs: 300, headMs: 10_000})
+    let slow = 60
+    const agent = (state.clients as {pdsClient: {agent: {fetchHandler: typeof handler}}}).pdsClient.agent
+    agent.fetchHandler = async (path, init) => {
+      if (path.includes(`${R}listNotifications`)) await new Promise((r) => setTimeout(r, slow))
+      return handler(path, init)
+    }
+    bsky['app.bsky.notification.listNotifications'] = () => ({notifications: [{...note(who(OK), 'follow', 'a', 20), isRead: true}], cursor: 'p2', seenAt: at(30)})
+    prism[`${R}listNotifications`] = () => ({notifications: [note(gone, 'like', '1', 22)]})
+    const uris = async (p: object = {}) => (await call<{notifications: {uri: string}[]}>(app.bsky.notification.listNotifications, {limit: 50, ...p})).notifications.map((n) => n.uri.split('/').at(-1))
+    /* Opened fresh: prism slower than the usual wait, the like still comes. */
+    expect(await uris()).toEqual(['1', 'a'])
+    /* Read again once what prism sent is old: still there while prism answers, in All as in Likes. */
+    const now = Date.now()
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 20_000)
+    slow = 200
+    expect(await uris()).toEqual(['1', 'a'])
+    clock.mockReturnValue(now + 40_000)
+    expect(await uris({reasons: ['like']})).toContain('1')
+    clock.mockReturnValue(now + 60_000)
+    expect(await uris()).toEqual(['1', 'a'])
+    clock.mockRestore()
+    Object.assign(REFRACT_MORE, {waitMs: 700, coldMs: 3_000})
+  })
+
   it('still shows notifications when prism’s can’t be read, or hold something odd', async () => {
     bsky['app.bsky.notification.listNotifications'] = () => ({notifications: [{...note(who(OK), 'like', 'a', 20), isRead: false}]})
     prism[`${R}listNotifications`] = () => ({notifications: [{uri: 'x', indexedAt: at(21)}]})

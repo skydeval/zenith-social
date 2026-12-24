@@ -53,6 +53,8 @@ export const REFRACT_MORE = {
   /** As above for a post search, which takes prism longer, and when Bluesky found nothing. */
   searchMs: 1_500,
   emptyMs: 6_000,
+  /** As `waitMs` for notifications when nothing from prism is known yet (a fresh start): leaving theirs out drops a row someone saw. */
+  coldMs: 3_000,
   /** How long what prism sent is used again from the top. */
   headMs: 10_000,
   pages: 3,
@@ -165,6 +167,8 @@ type Source = {
   at: number
   busy?: Promise<void>
   read: (cursor?: string) => Promise<{rows: Row[]; cursor?: string}>
+  /** The read this one replaced, standing in until this one answers. */
+  prev?: {rows: Row[]; done: boolean}
 }
 const sources = new Map<string, Source>()
 /* Where each page left off, by list and cursor: the next page's place in time. */
@@ -185,7 +189,9 @@ function trim(map: Map<string, unknown>, max: number) {
 function sourceFor(key: string, top: boolean, read: Source['read']): Source {
   const had = sources.get(key)
   if (had && !had.failed && (!top || Date.now() - had.at < REFRACT_MORE.headMs)) return had
-  const s: Source = {rows: [], done: false, failed: false, at: Date.now(), read}
+  /* Read again from the top, but what the last read found stands in until prism answers: a slow answer must not take out a row already shown. */
+  const prev = had?.rows.length ? {rows: had.rows, done: had.done} : had?.prev
+  const s: Source = {rows: [], done: false, failed: false, at: Date.now(), read, ...(prev ? {prev} : {})}
   sources.delete(key)
   sources.set(key, s)
   trim(sources, 30)
@@ -206,7 +212,7 @@ function more(s: Source): Promise<void> {
     .finally(() => (s.busy = undefined)))
 }
 
-const floorOf = (s: Source) => (s.done ? -Infinity : (s.rows.at(-1)?.t ?? Infinity))
+const floorOf = (s: {rows: Row[]; done: boolean}) => (s.done ? -Infinity : (s.rows.at(-1)?.t ?? Infinity))
 
 async function reach(s: Source, low: number) {
   for (let i = 0; i < REFRACT_MORE.pages && !s.done && !s.failed && floorOf(s) > low; i++) await more(s)
@@ -217,12 +223,13 @@ async function rowsFor(s: Source, at: string, page: {from?: string; to?: string;
   const high = page.from ? (highs.get(at + page.from) ?? Math.max(...page.times, -Infinity)) : Infinity
   const low = !page.to ? -Infinity : page.times.length ? Math.min(...page.times) : high
   await soon(reach(s, low), waitMs)
-  const cut = Math.min(high, Math.max(low, floorOf(s)))
+  const got = !s.rows.length && !s.done && s.prev ? s.prev : s
+  const cut = Math.min(high, Math.max(low, floorOf(got)))
   if (page.to) {
     highs.set(at + page.to, cut)
     trim(highs, 500)
   }
-  return s.rows.filter(r => r.t > cut && r.t <= high)
+  return got.rows.filter(r => r.t > cut && r.t <= high)
 }
 
 const timeOf = (v: unknown) => (typeof v === 'string' ? Date.parse(v) : NaN)
@@ -380,7 +387,8 @@ async function notifications(did: string, q: URLSearchParams, stock: Stock): Pro
   if (!body || !Array.isArray(body.notifications)) return res
   const own = list(body.notifications)
   const seenAt = noteSeen(did, body.seenAt)
-  const rows = await rowsFor(s, `notifications ${did} ${reasons.join()} `, {from, to: body.cursor as string | undefined, times: own.map(n => timeOf(n.indexedAt)).filter(t => !Number.isNaN(t))})
+  const cold = !s.rows.length && !s.done && !s.prev
+  const rows = await rowsFor(s, `notifications ${did} ${reasons.join()} `, {from, to: body.cursor as string | undefined, times: own.map(n => timeOf(n.indexedAt)).filter(t => !Number.isNaN(t))}, cold ? REFRACT_MORE.coldMs : REFRACT_MORE.waitMs)
   const had = new Set(own.map(n => `${String(n.uri)} ${String(n.reason)}`))
   const seen = seenAt ? Date.parse(seenAt) : 0
   const fresh = rows

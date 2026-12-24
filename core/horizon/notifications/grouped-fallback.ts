@@ -109,7 +109,7 @@ const STARTER_PACK_COLLECTION = 'app.bsky.graph.starterpack'
 const FEED_REASONS: Record<GroupedNotificationsFeed, string[]> = {
   all: [],
   'people-i-follow': [],
-  followers: ['follow'],
+  followers: ['follow', 'follow-back'],
   conversations: ['reply', 'quote', 'mention'],
   activity: ['subscribed-post'],
 }
@@ -379,16 +379,26 @@ export function publicPostReader(client: Client): PostReader {
   }
 }
 
-function listPage(
+async function listPage(
   client: Client,
   cursor: string | undefined,
   reasons: string[],
 ) {
-  return client.call(app.bsky.notification.listNotifications, {
+  const data = await client.call(app.bsky.notification.listNotifications, {
     limit: LIST_PAGE_SIZE,
     cursor,
     reasons,
   })
+  /*
+   * A follow-back comes as its own reason now: it's a follow (its row says
+   * "followed you back" from the follow state), not one to leave out.
+   */
+  return {
+    ...data,
+    notifications: data.notifications.map(n =>
+      (n.reason as string) === 'follow-back' ? {...n, reason: 'follow'} : n,
+    ),
+  }
 }
 
 export type Views = {
