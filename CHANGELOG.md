@@ -5,10 +5,13 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.3.104] - 2026-12-24
+## [0.3.104–0.3.105] - 2026-12-24
 
 ### Fixed
 
+- A like could drop out of Notifications' All after the list was read
+  again, and showed only under Likes. It stays in All now.
+- Follow-backs that Bluesky sends as their own kind show in Notifications.
 - On the desktop, Notifications' "Show N new" button was squashed flat,
   its words spilling out of it.
 
