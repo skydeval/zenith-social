@@ -2,6 +2,7 @@ import {createMemo, createResource, createSignal, createUniqueId, For, onCleanup
 
 import {app} from '../lexicons'
 import {suggestActors} from '../lib/handle-query'
+import {blockWalled, relationTag} from '../lib/moderation'
 import {displayName, profilePath} from '../lib/paths'
 import {parsePostRef} from '../lib/post-ref'
 import {showError} from '../state/interactions'
@@ -213,7 +214,7 @@ export function TopSearch() {
                   role="option"
                   aria-selected={active() === first() + i() + 1}
                   class="typeahead-option"
-                  classList={{active: active() === first() + i() + 1}}
+                  classList={{active: active() === first() + i() + 1, walled: !!relationTag(p)}}
                   tabIndex={-1}
                   onMouseDown={(e) => e.preventDefault()}
                   onMouseEnter={() => setActive(first() + i() + 1)}
@@ -224,9 +225,13 @@ export function TopSearch() {
                 >
                   <Avatar profile={p} size={32} noCard />
                   <span class="typeahead-names">
-                    <b>{displayName(p)}</b>
-                    <span class="handle">@{p.handle}</span>
+                    {/* Across a block, the handle only, as in a People list. */}
+                    <Show when={!blockWalled(p)} fallback={<b>@{p.handle}</b>}>
+                      <b>{displayName(p)}</b>
+                      <span class="handle">@{p.handle}</span>
+                    </Show>
                   </span>
+                  <Show when={relationTag(p)}>{(tag) => <span class="pill typeahead-tag">{tag()}</span>}</Show>
                 </a>
               </li>
             )}

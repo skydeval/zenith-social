@@ -271,6 +271,17 @@ export function muteNote(p: {viewer?: {muted?: boolean; mutedByList?: {name?: st
   return list ? `You muted this account through the list “${list}”.` : 'You muted this account.'
 }
 
+/**
+ * What stands between you and this account, in a word, for the search
+ * dropdowns: Bluesky's app shows such an account, blurred, once its whole
+ * handle is typed. Undefined when nothing does.
+ */
+export function relationTag(p: (BlockSubject & {viewer?: {muted?: boolean}}) | undefined): 'Blocked' | 'Blocks you' | 'Muted' | undefined {
+  if (youBlock(p)) return 'Blocked'
+  if (blocksYou(p)) return 'Blocks you'
+  return p?.viewer?.muted ? 'Muted' : undefined
+}
+
 /** You block this account: publicly (Bluesky's answer) or in Umbrae (your block space). */
 export function youBlock(p: BlockSubject | undefined): boolean {
   return !!(p?.viewer?.blocking || (p?.did && umbraeBlocks(p.did)))

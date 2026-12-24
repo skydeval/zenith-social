@@ -18,6 +18,7 @@ import {showError} from '../state/interactions'
 import {addSavedFeed, feedPath, writeSavedFeeds} from '../state/saved-feeds'
 import type {ProfileBasic, ProfileDetailed} from '../types'
 import {suggestActors} from '../lib/handle-query'
+import {blockWalled, relationTag} from '../lib/moderation'
 import {parsePostRef} from '../lib/post-ref'
 import {placeOfPostRef} from '../state/post-ref-lookup'
 import {accountLabel} from '../state/handles'
@@ -260,7 +261,7 @@ export function Search(props: {inColumn?: boolean}) {
                       role="option"
                       aria-selected={active() === i()}
                       class="typeahead-option"
-                      classList={{active: active() === i()}}
+                      classList={{active: active() === i(), walled: !!relationTag(p)}}
                       tabIndex={-1}
                       onMouseDown={(e) => e.preventDefault()}
                       onMouseEnter={() => setActive(i())}
@@ -275,9 +276,13 @@ export function Search(props: {inColumn?: boolean}) {
                     >
                       <Avatar profile={p} size={32} noCard />
                       <span class="typeahead-names">
-                        <b>{displayName(p)}</b>
-                        <span class="handle">@{p.handle}</span>
+                        {/* Across a block, the handle only, as in a People list. */}
+                        <Show when={!blockWalled(p)} fallback={<b>@{p.handle}</b>}>
+                          <b>{displayName(p)}</b>
+                          <span class="handle">@{p.handle}</span>
+                        </Show>
                       </span>
+                      <Show when={relationTag(p)}>{(tag) => <span class="pill typeahead-tag">{tag()}</span>}</Show>
                     </A>
                   </li>
                 )}
