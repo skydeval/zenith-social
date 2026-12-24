@@ -5,6 +5,13 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.104] - 2026-12-24
+
+### Fixed
+
+- On the desktop, Notifications' "Show N new" button was squashed flat,
+  its words spilling out of it.
+
 ## [0.3.96–0.3.103] - 2026-12-23
 
 ### Fixed
