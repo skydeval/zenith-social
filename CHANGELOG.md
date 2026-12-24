@@ -5,12 +5,14 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.3.96–0.3.102] - 2026-12-23
+## [0.3.96–0.3.103] - 2026-12-23
 
 ### Fixed
 
 - Search's People results find an account you block or mute when you
-  type its whole handle or DID.
+  type its whole handle or DID. In the search box's list, such an
+  account (or one that blocks you) is blurred and marked Blocked,
+  Blocks you or Muted.
 - A thread's own posts show their 1/N numbers again, and an opened post
   is joined by a line to its author's next post in the thread, or to its
   only reply, in the threaded view too, whose branch lines now match the
