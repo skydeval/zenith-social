@@ -7,7 +7,7 @@ type Notification = app.bsky.notification.listNotifications.Notification
  * The `listNotifications` reasons that grouped notifications cover. Anything
  * else, e.g. a reason added since, has no kind to show as.
  */
-const GROUPED_REASONS = new Set<string>([
+export const GROUPED_REASONS = new Set<string>([
   'like',
   'repost',
   'follow',

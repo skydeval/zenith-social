@@ -47,7 +47,10 @@ import {isNetworkError} from '#/lib/network-error'
 import {logger} from '#/logger'
 import {type LoadedGroupedNotificationsPage} from '#/state/queries/notifications/grouped'
 import {hydratePage} from '#/state/queries/notifications/grouped/hydrate'
-import {isInGroupedFeed} from '#/state/queries/notifications/grouped/membership'
+import {
+  GROUPED_REASONS,
+  isInGroupedFeed,
+} from '#/state/queries/notifications/grouped/membership'
 import {type GroupedNotificationsFeed} from '#/state/queries/notifications/grouped/types'
 import {
   type FeedNotification,
@@ -102,13 +105,21 @@ const GENERATOR_COLLECTION = 'app.bsky.feed.generator'
 const STARTER_PACK_COLLECTION = 'app.bsky.graph.starterpack'
 
 /**
+ * Every reason a row can show, named. All asks for these by name rather than
+ * leaving the reasons empty: an AppView can answer an unfiltered list with
+ * less than it gives for the same reasons named (likes shown under Likes but
+ * not in All), and All is everything the pills show.
+ */
+const EVERY_REASON = [...GROUPED_REASONS, 'follow-back']
+
+/**
  * Where a grouped feed filters by reason, the reasons asked of
- * `listNotifications`; empty asks for every reason. The rest of each feed's
- * filter (`isInGroupedFeed`) is applied on the client.
+ * `listNotifications`. The rest of each feed's filter (`isInGroupedFeed`) is
+ * applied on the client.
  */
 const FEED_REASONS: Record<GroupedNotificationsFeed, string[]> = {
-  all: [],
-  'people-i-follow': [],
+  all: EVERY_REASON,
+  'people-i-follow': EVERY_REASON,
   followers: ['follow', 'follow-back'],
   conversations: ['reply', 'quote', 'mention'],
   activity: ['subscribed-post'],
