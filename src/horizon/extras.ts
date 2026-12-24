@@ -1,4 +1,5 @@
 import {type AtUriString} from '@atproto/syntax'
+import {exactActor, withExactFirst} from '../lib/handle-query'
 
 import {
   createPrivateBookmark,
@@ -45,9 +46,18 @@ export async function searchKryphocron(bridge: Bridge, q: string, cursor?: strin
   return {feed: asFeed(r.posts as unknown as PostView[]), cursor: r.cursor}
 }
 
+/**
+ * People matching a search. A whole handle or DID is also looked up directly
+ * and put first, as Search's dropdown does, so an account search leaves out
+ * (one you block or mute, say) still turns up when it's named in full.
+ */
 export async function searchPeople(bridge: Bridge, q: string, cursor?: string): Promise<Page<ProfileDetailed>> {
-  const r = await call<{actors: ProfileDetailed[]; cursor?: string}>(bridge, app.bsky.actor.searchActors, {q, limit: 25, cursor})
-  return {items: r.actors, cursor: r.cursor}
+  const exact = cursor ? undefined : exactActor(q)
+  const [found, r] = await Promise.all([
+    exact ? call<ProfileDetailed>(bridge, app.bsky.actor.getProfile, {actor: exact}).catch(() => undefined) : undefined,
+    call<{actors: ProfileDetailed[]; cursor?: string}>(bridge, app.bsky.actor.searchActors, {q, limit: 25, cursor}),
+  ])
+  return {items: withExactFirst(found, r.actors), cursor: r.cursor}
 }
 
 /** Followers of `actor` whom you follow ("Followed by …"). */
