@@ -1,5 +1,5 @@
 import {A} from '@solidjs/router'
-import {createEffect, createSignal, For, Match, on, onCleanup, onMount, Show, Switch} from 'solid-js'
+import {createEffect, createMemo, createSignal, For, Match, on, onCleanup, onMount, Show, Switch} from 'solid-js'
 
 import {Avatar} from '../components/Avatar'
 import {BellIcon, PollIcon} from '../components/Icons'
@@ -398,6 +398,9 @@ const firstPages = new Map<string, NotificationsPage & {done?: boolean; ahead?: 
 
 /* When each view and pill was last read ahead; read again after this long (the check every half minute reads the shown one). */
 const AHEAD_MS = 60_000
+
+/* Rows built when a view opens, and how many more each time the end comes near. */
+const BUILD_STEP = 30
 const aheadAt = new Map<string, number>()
 
 /*
@@ -452,6 +455,20 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
     m === 'public' ? PUBLIC_FILTERS : m === 'hidden' ? [{key: 'all', label: 'All'}] : kryphocronFilters(activityShown())
   const filters = () => filtersFor(mode())
   const [items, setItems] = createSignal<NotificationView[]>([])
+  /*
+   * How many of the list's rows are built: a view comes back with all it
+   * held, which can be hundreds of rows, and building them all at once
+   * freezes the page. The rest are built as you scroll down to them, before
+   * anything more is read.
+   */
+  const [built, setBuilt] = createSignal(BUILD_STEP)
+  const builtItems = createMemo(() => items().slice(0, built()))
+  /* Rows put in above the built ones push them down: the window grows by as many, so none goes from under you. */
+  const setItemsAbove = (next: NotificationView[]) => {
+    const grew = next.length - items().length
+    if (grew > 0) setBuilt((b) => b + grew)
+    setItems(next)
+  }
   /* On backdrops that step through their colors, each new "Show N new" takes the next one. */
   createEffect(on(() => pending() > 0, (shown, was) => shown && !was && nextShowNewColour(), {defer: true}))
   const [cursor, setCursor] = createSignal<string>()
@@ -552,9 +569,11 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
         const shown = items()
         const fresh = keepGroupKeys(page.notifications, shown)
         const merged = keepAll(fresh, shown)
-        const gone = await walledNow(merged.list.filter((n) => !fresh.some((f) => f.id === n.id)))
+        /* Asked about: the kept rows near the top, not every row held, which would be a burst of lookups on each switch. */
+        const freshIds = new Set(fresh.map((f) => f.id))
+        const gone = await walledNow(merged.list.slice(0, KEPT_ROWS).filter((n) => !freshIds.has(n.id)))
         if (gen !== generation) return
-        setItems(shareList(items(), gone.size ? merged.list.filter((n) => !gone.has(n.id)) : merged.list, (n) => n.id))
+        setItemsAbove(shareList(items(), gone.size ? merged.list.filter((n) => !gone.has(n.id)) : merged.list, (n) => n.id))
         if (merged.replaced || !cursor()) {
           setCursor(page.cursor)
           setDone(atEnd(page))
@@ -626,7 +645,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
     const had = new Set(shown.map((n) => n.id))
     for (const n of incoming) if (!had.has(n.id) && shown.length) arrived.add(n.id)
     if (scroll.top() > 0) scroll.scrollTo(0)
-    setItems(shareList(shown, merged.list, (n) => n.id))
+    setItemsAbove(shareList(shown, merged.list, (n) => n.id))
     if (merged.replaced) {
       setCursor(page.cursor)
       setDone(atEnd(page))
@@ -713,6 +732,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
       setFresh(undefined)
       /* What this view showed when last left (or read ahead, or kept on the device) shows at once, then new ones are added to it. */
       const had = firstPages.get(pageKey()) ?? (mode() === 'public' && filter() === 'all' ? readKept(bridge.clients.did) : undefined)
+      setBuilt(BUILD_STEP)
       setItems(had?.notifications ?? [])
       setCursor(had?.cursor)
       setDone(!!had?.done)
@@ -728,9 +748,15 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
    */
   const [nearEnd, setNearEnd] = createSignal(false)
   createEffect(() => {
-    if (!nearEnd() || loading() || done() || error() || !cursor()) return
+    if (!nearEnd() || loading() || error()) return
+    const more = built() < items().length
+    if (!more && (done() || !cursor())) return
     let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => nearEnd() && void load(false))
+      frame = requestAnimationFrame(() => {
+        if (!nearEnd()) return
+        if (more) setBuilt((b) => b + BUILD_STEP)
+        else void load(false)
+      })
     })
     onCleanup(() => cancelAnimationFrame(frame))
   })
@@ -829,7 +855,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
         aria-label={`${MODE_LABEL[mode()]} notifications: ${filters().find((f) => f.key === filter())?.label ?? 'All'}`}
         aria-busy={loading()}
       >
-        <KeyedFor each={items()} by={(n) => n.id}>
+        <KeyedFor each={builtItems()} by={(n) => n.id}>
           {(n) => (
             /* Everyone in it is in an Umbrae block with you: dropped, as the AppView drops notifications across a public block. */
             <Show when={!notifWalled(n())}>
@@ -852,7 +878,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
         <Show when={loading()}>
           <span class="muted">Loading…</span>
         </Show>
-        <Show when={done() && !loading() && !error()}>
+        <Show when={done() && !loading() && !error() && built() >= items().length}>
           <span class="muted">{items().length ? 'That’s everything.' : 'No notifications yet.'}</span>
         </Show>
       </div>

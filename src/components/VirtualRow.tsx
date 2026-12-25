@@ -1,4 +1,4 @@
-import {createSignal, type JSX, onCleanup, onMount, Show} from 'solid-js'
+import {batch, createSignal, type JSX, onCleanup, onMount, Show} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
 
 /*
@@ -24,15 +24,27 @@ const KEEP_MARGIN = '2500px 0px'
 /* Whether find-in-page searches hidden="until-found" content; without it, stand-ins would hide words from it. */
 const untilFound = typeof document !== 'undefined' && 'onbeforematch' in document.body
 
-type Watcher = {io: IntersectionObserver; rows: Map<Element, (near: boolean) => void>}
+/* A row's answer to coming near or going: measured first, then (if it goes) what to do once every row has been measured. */
+type Near = (near: boolean) => (() => void) | void
+type Watcher = {io: IntersectionObserver; rows: Map<Element, Near>}
 const watchers = new Map<Element | null, Watcher>()
 
-/* One observer per scrolling root, shared by its rows. */
-function watch(root: Element | null, el: Element, on: (near: boolean) => void): () => void {
+/*
+ * One observer per scrolling root, shared by its rows. Every row that goes
+ * is measured before any is taken out: measuring after a change lays the
+ * whole page out again, once per row.
+ */
+function watch(root: Element | null, el: Element, on: Near): () => void {
   let w = watchers.get(root)
   if (!w) {
-    const rows = new Map<Element, (near: boolean) => void>()
-    const io = new IntersectionObserver((entries) => entries.forEach((e) => rows.get(e.target)?.(e.isIntersecting)), {root, rootMargin: KEEP_MARGIN})
+    const rows = new Map<Element, Near>()
+    const io = new IntersectionObserver(
+      (entries) => {
+        const after = entries.map((e) => rows.get(e.target)?.(e.isIntersecting))
+        batch(() => after.forEach((f) => f?.()))
+      },
+      {root, rootMargin: KEEP_MARGIN},
+    )
     w = {io, rows}
     watchers.set(root, w)
   }
@@ -64,19 +76,24 @@ export function VirtualRow(props: {root: () => Element | null | undefined; child
   let text = ''
   let articles = 0
 
-  const near = (isNear: boolean) => {
+  const near = (isNear: boolean): (() => void) | void => {
     if (!el) return
     if (isNear) {
-      if (!shown()) setShown(true)
+      if (!shown()) return () => setShown(true)
       return
     }
     if (!shown() || !untilFound || busy(el)) return
-    height = el.offsetHeight
+    const h = el.offsetHeight
     /* Not laid out (a hidden column): nothing to measure, so it stays. */
-    if (!height) return
-    text = el.innerText
-    articles = el.querySelectorAll('article.post').length
-    setShown(false)
+    if (!h) return
+    const t = el.innerText
+    const a = el.querySelectorAll('article.post').length
+    return () => {
+      height = h
+      text = t
+      articles = a
+      setShown(false)
+    }
   }
 
   onMount(() => {
