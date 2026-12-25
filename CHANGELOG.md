@@ -5,6 +5,14 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.108] - 2026-12-25
+
+### Fixed
+
+- Notifications could freeze the page for minutes when switching back to
+  All after it had been open a while. A tab now builds its first rows at
+  once and the rest as you scroll down to them.
+
 ## [0.3.104–0.3.107] - 2026-12-24
 
 ### Changed
