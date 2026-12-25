@@ -331,6 +331,123 @@ export async function fetchFallbackPage({
 }
 
 /**
+ * The lists the All tab is made of: one per tab, and one for the kinds only
+ * People I follow shows. Between them they hold every kind, and no
+ * notification is in two of them. All is these merged, page for page, so
+ * whatever a tab's page shows, All's page of the same number shows too.
+ */
+export const ALL_STREAMS: string[][] = [
+  ['like', 'like-via-repost'],
+  ['reply', 'quote', 'mention'],
+  ['follow', 'follow-back'],
+  ['subscribed-post'],
+  [
+    'repost',
+    'repost-via-repost',
+    'starterpack-joined',
+    'verified',
+    'unverified',
+    'contact-match',
+  ],
+]
+
+/**
+ * Marks a merged (All) page cursor: each list's place, null once it's done.
+ */
+const MERGED_PREFIX = 'horizon-all:'
+
+export function isMergedCursor(cursor: string | undefined): boolean {
+  return !!cursor?.startsWith(MERGED_PREFIX)
+}
+
+function readMergedCursor(
+  cursor: string | undefined,
+  count: number,
+): Array<string | null | undefined> {
+  const top = Array.from({length: count}, () => undefined)
+  if (!cursor || !isMergedCursor(cursor)) return top
+  try {
+    const at = JSON.parse(cursor.slice(MERGED_PREFIX.length)) as unknown
+    return Array.isArray(at) && at.length === count
+      ? at.map(c => (typeof c === 'string' ? c : null))
+      : top
+  } catch {
+    return top
+  }
+}
+
+/**
+ * A page of the All tab: the same page of every list in `streams`, each
+ * read with `listNotifications` as its own tab reads it, merged, grouped on
+ * the client and hydrated. Nothing a list returns is held back.
+ */
+export async function fetchMergedPage({
+  client,
+  viewerDid,
+  requestedAt,
+  cursor,
+  streams = ALL_STREAMS,
+}: {
+  client: Client
+  viewerDid: string | undefined
+  requestedAt: number
+  cursor: string | undefined
+  streams?: string[][]
+}): Promise<LoadedGroupedNotificationsPage> {
+  const read = await readMerged(client, cursor, streams)
+  return buildGroupedPage({
+    client,
+    notifications: read.notifications,
+    readPosts: publicPostReader(client),
+    cursor: read.cursor,
+    seenAt: read.seenAt,
+    viewerDid,
+    requestedAt,
+  })
+}
+
+/**
+ * The notifications of a merged page, newest first, and the next page's
+ * cursor (none at the end).
+ */
+export async function readMerged(
+  client: Client,
+  cursor: string | undefined,
+  streams: string[][] = ALL_STREAMS,
+): Promise<{
+  notifications: Notification[]
+  cursor: string | undefined
+  seenAt: string | undefined
+}> {
+  const at = readMergedCursor(cursor, streams.length)
+  const reads = await Promise.all(
+    streams.map((reasons, i) =>
+      at[i] === null
+        ? undefined
+        : listPage(client, at[i] ?? undefined, reasons),
+    ),
+  )
+  const seen = new Set<string>()
+  const notifications: Notification[] = []
+  for (const read of reads) {
+    for (const n of read?.notifications ?? []) {
+      if (seen.has(n.uri) || !isInGroupedFeed('all', n)) continue
+      seen.add(n.uri)
+      notifications.push(n)
+    }
+  }
+  notifications.sort((a, b) => b.indexedAt.localeCompare(a.indexedAt))
+  const next = reads.map(read => read?.cursor ?? null)
+  return {
+    notifications,
+    cursor: next.some(c => c !== null)
+      ? MERGED_PREFIX + JSON.stringify(next)
+      : undefined,
+    seenAt: reads.find(r => r)?.seenAt,
+  }
+}
+
+/**
  * Reads the posts of `uris` a page refers to.
  */
 export type PostReader = (uris: string[]) => Promise<Map<string, PostView>>
@@ -393,12 +510,12 @@ export function publicPostReader(client: Client): PostReader {
 async function listPage(
   client: Client,
   cursor: string | undefined,
-  reasons: string[],
+  reasons: string[] | undefined,
 ) {
   const data = await client.call(app.bsky.notification.listNotifications, {
     limit: LIST_PAGE_SIZE,
     cursor,
-    reasons,
+    ...(reasons?.length ? {reasons} : {}),
   })
   /*
    * A follow-back comes as its own reason now: it's a follow (its row says

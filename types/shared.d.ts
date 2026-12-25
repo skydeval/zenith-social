@@ -451,6 +451,22 @@ declare module '#/horizon/notifications/grouped-fallback' {
     before?: number
     reasons?: string[]
   }): Promise<unknown>
+  export function fetchMergedPage(args: {
+    client: Client
+    viewerDid: string | undefined
+    requestedAt: number
+    cursor: string | undefined
+    streams?: string[][]
+  }): Promise<unknown>
+  export function readMerged(
+    client: Client,
+    cursor: string | undefined,
+    streams?: string[][],
+  ): Promise<{
+    notifications: Array<{uri: string; reason: string; indexedAt: string}>
+    cursor: string | undefined
+    seenAt: string | undefined
+  }>
 }
 
 declare module '#/horizon/private/notifications/page' {

@@ -74,3 +74,43 @@ export function keepGroupKeys<T extends Grouped>(fresh: T[], shown: T[]): T[] {
     return {...n, id: was!.id}
   })
 }
+
+/*
+ * A fresh first page put together with the shown list, taking nothing away:
+ * the fresh rows (a grown group already carries its shown key, from
+ * `keepGroupKeys`), and every shown row that isn't among them, all in time
+ * order. A row once shown stays until the list is left for good, whatever a
+ * later read leaves out. `replaced`: the fresh page is wholly newer than
+ * everything shown, so there may be a gap below it, and paging goes on from
+ * the fresh page's cursor (what it reads again is skipped by key).
+ */
+export function keepAll<T extends Item>(fresh: T[], shown: T[]): {list: T[]; replaced: boolean} {
+  if (!shown.length) return {list: fresh, replaced: true}
+  if (!fresh.length) return {list: shown, replaced: false}
+  let oldest = Infinity
+  for (const n of fresh) {
+    const t = Date.parse(n.indexedAt)
+    if (Number.isFinite(t) && t < oldest) oldest = t
+  }
+  const ids = new Set(fresh.map((n) => n.id))
+  const list = inOrder([...fresh, ...shown.filter((n) => !ids.has(n.id))])
+  return {list, replaced: oldest > newestTime(shown)}
+}
+
+/* Newest first; rows with the same time keep their order. */
+export function inOrder<T extends Timed>(list: T[]): T[] {
+  const at = (n: Timed) => {
+    const t = Date.parse(n.indexedAt)
+    return Number.isFinite(t) ? t : 0
+  }
+  return list
+    .map((n, i) => ({n, i, t: at(n)}))
+    .sort((a, b) => b.t - a.t || a.i - b.i)
+    .map((x) => x.n)
+}
+
+/* A later page put in with the shown list: rows already shown (by key) are skipped, the rest go in by time. */
+export function addPage<T extends Item>(shown: T[], more: T[]): T[] {
+  const ids = new Set(shown.map((n) => n.id))
+  return inOrder([...shown, ...more.filter((n) => !ids.has(n.id))])
+}

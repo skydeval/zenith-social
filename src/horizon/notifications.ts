@@ -1,4 +1,4 @@
-import {fetchFallbackPage} from '#/horizon/notifications/grouped-fallback'
+import {fetchFallbackPage, fetchMergedPage} from '#/horizon/notifications/grouped-fallback'
 import {fetchPrivateNotificationsPage} from '#/horizon/private/notifications/page'
 import {countPrivateOnlyUnread, markPrivateNotificationsSeen} from '#/horizon/private/notifications/unread'
 import {fetchHiddenNotificationsPage} from '#/horizon/umbrae/notifications-page'
@@ -190,6 +190,11 @@ function readPolls(cursor: string | undefined): {f?: string | null; p?: string |
 
 async function fetchPublicPage(bridge: Bridge, filter: NotificationsFilter, cursor: string | null | undefined, viewerDid: string, requestedAt: number): Promise<NotificationsPage> {
   cursor = cursor ?? undefined
+  /* All is every tab's list read on its own and merged, so it holds everything any tab does. */
+  if (filter === 'all') {
+    const page = await fetchMergedPage({client: bridge.clients.appviewClient, viewerDid, requestedAt, cursor})
+    return page as unknown as NotificationsPage
+  }
   const page = await fetchFallbackPage({
     client: bridge.clients.appviewClient,
     /* Likes are All, asked for by their reasons alone. */

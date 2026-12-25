@@ -23,7 +23,7 @@ import {pollRowText} from '../horizon/poll-notifications'
 import {displayName, postPath, profilePath} from '../lib/paths'
 import {umbraeWalled} from '../lib/moderation'
 import {shareList} from '../lib/keep-same'
-import {AT_TOP_PX, countNew, keepGroupKeys, mergeFresh, seenMark} from '../lib/notif-new'
+import {addPage, AT_TOP_PX, countNew, keepAll, keepGroupKeys, seenMark} from '../lib/notif-new'
 import {ago, fullDate, now} from '../lib/time'
 import {useApp} from '../state/api-context'
 import {openInDeck} from '../state/deck'
@@ -32,6 +32,7 @@ import {clearUnread, notificationsRefreshAsked, refreshUnread, totalUnread, unre
 import {nextShowNewColour, showNewColour} from '../state/backdrop-colours'
 import {lookupPost} from '../state/post-lookup'
 import type {PostView} from '../types'
+import {app} from '../lexicons'
 import {setScreenTitle} from '../state/titles'
 import {focusAfter} from '../lib/focus'
 import {showError, showMessage} from '../state/interactions'
@@ -393,7 +394,39 @@ const MODE_LABEL: Record<NotificationsMode, string> = {public: 'Public', kryphoc
  * it up to date. While Notifications is open, the other view's first page
  * is read in the background too, so switching to it doesn't wait.
  */
-const firstPages = new Map<string, NotificationsPage>()
+const firstPages = new Map<string, NotificationsPage & {done?: boolean; ahead?: boolean}>()
+
+/* When each view and pill was last read ahead; read again after this long (the check every half minute reads the shown one). */
+const AHEAD_MS = 60_000
+const aheadAt = new Map<string, number>()
+
+/*
+ * Public All, kept on the device per account: a reload starts from what was
+ * last shown, and what's read then is added to it, so a notification once
+ * shown in All doesn't go because a later read left it out.
+ */
+const KEPT_ROWS = 150
+const keptKey = (did: string) => `zenith.notifications.all.${did}`
+function readKept(did: string): (NotificationsPage & {done?: boolean}) | undefined {
+  try {
+    const raw = localStorage.getItem(keptKey(did))
+    const v = raw ? (JSON.parse(raw) as {notifications?: unknown; cursor?: unknown}) : undefined
+    if (!v || !Array.isArray(v.notifications)) return undefined
+    return {notifications: v.notifications as NotificationView[], ...(typeof v.cursor === 'string' ? {cursor: v.cursor} : {}), requestedAt: 0}
+  } catch {
+    return undefined
+  }
+}
+function writeKept(did: string, notifications: NotificationView[], cursor: string | undefined) {
+  const rows = notifications.slice(0, KEPT_ROWS)
+  /* The cursor goes on from the end of the whole list; past what's kept, paging starts again from the kept end's page. */
+  const keep = rows.length === notifications.length ? cursor : undefined
+  try {
+    localStorage.setItem(keptKey(did), JSON.stringify({notifications: rows, ...(keep ? {cursor: keep} : {})}))
+  } catch {
+    /* Storage full: kept in memory until the page is closed. */
+  }
+}
 
 /** `pauseLive`: called when new ones arrive while you're scrolled down; the column's Live switch turns off until you turn it back on. */
 export function Notifications(props: {inColumn?: boolean; live?: () => boolean; pauseLive?: () => void}) {
@@ -415,8 +448,9 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
   const features = useTick(subscribePrismFeatures)
   const activityShown = () => (features(), servesFeature(ACTIVITY_FEATURE, bridge.clients.did))
   /* Umbrae has one list: no pills. */
-  const filters = (): Array<{key: NotificationsFilter; label: string}> =>
-    mode() === 'public' ? PUBLIC_FILTERS : mode() === 'hidden' ? [{key: 'all', label: 'All'}] : kryphocronFilters(activityShown())
+  const filtersFor = (m: NotificationsMode): Array<{key: NotificationsFilter; label: string}> =>
+    m === 'public' ? PUBLIC_FILTERS : m === 'hidden' ? [{key: 'all', label: 'All'}] : kryphocronFilters(activityShown())
+  const filters = () => filtersFor(mode())
   const [items, setItems] = createSignal<NotificationView[]>([])
   /* On backdrops that step through their colors, each new "Show N new" takes the next one. */
   createEffect(on(() => pending() > 0, (shown, was) => shown && !was && nextShowNewColour(), {defer: true}))
@@ -428,17 +462,71 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
   let listEl: HTMLOListElement | undefined
   let generation = 0
   const pageKey = (m: NotificationsMode = mode(), f: NotificationsFilter = filter()) => `${bridge.clients.did}|${m}|${f}`
+  /*
+   * Of rows kept from before that the fresh read didn't return, those whose
+   * people are now all blocked either way or muted: blocks and mutes come
+   * with each answer, so a kept row is asked about again before it stays.
+   */
+  const walledNow = async (kept: NotificationView[]): Promise<Set<string>> => {
+    const dids = [...new Set(kept.flatMap((n) => (n.actors ?? (n.actor ? [n.actor] : [])).map((a) => a.did)))]
+    if (!dids.length) return new Set()
+    try {
+      const views = new Map<string, {viewer?: {blocking?: string; blockedBy?: boolean; muted?: boolean}}>()
+      const batches = []
+      for (let i = 0; i < dids.length; i += 25) batches.push(dids.slice(i, i + 25))
+      const answers = await Promise.all(batches.map((actors) => bridge.clients.appviewClient.call(app.bsky.actor.getProfiles, {actors} as never) as Promise<{profiles: Array<{did: string; viewer?: {blocking?: string; blockedBy?: boolean; muted?: boolean}}>}>))
+      for (const res of answers) for (const p of res.profiles) views.set(p.did, p)
+      /* Only a block or mute takes a row out; an account the AppView doesn't answer for stays. */
+      const off = (did: string) => {
+        const v = views.get(did)?.viewer
+        return !!(v?.blocking || v?.blockedBy || v?.muted)
+      }
+      return new Set(kept.filter((n) => {
+        const who = n.actors ?? (n.actor ? [n.actor] : [])
+        return who.length > 0 && who.every((a) => off(a.did))
+      }).map((n) => n.id))
+    } catch {
+      return new Set()
+    }
+  }
+  /* This view's list as it stands, to come back to; public All on the device too. */
+  const remember = () => {
+    firstPages.set(pageKey(), {notifications: items(), cursor: cursor(), requestedAt: 0, done: done()})
+    if (mode() === 'public' && filter() === 'all') writeKept(bridge.clients.did, items(), cursor())
+  }
   /* The other view's first page, read ahead (it isn't marked seen: that's only when it's shown). */
+  /*
+   * Every other view and pill, read ahead, so each opens at once and
+   * current: its first page until it's been shown, and from then on what's
+   * new is added to what it showed. Not marked seen: that's only when it's
+   * shown.
+   */
   const readOtherAhead = () => {
     if (document.visibilityState !== 'visible') return
     for (const m of modes()) {
-      if (m === mode()) continue
-      void fetchNotificationsPage(bridge, m, undefined, 'all').then(
-        (page) => firstPages.set(pageKey(m, 'all'), page),
-        () => {},
-      )
+      for (const f of filtersFor(m)) {
+        const key = pageKey(m, f.key)
+        if (key === pageKey()) continue
+        if (Date.now() - (aheadAt.get(key) ?? 0) < AHEAD_MS) continue
+        aheadAt.set(key, Date.now())
+        void fetchNotificationsPage(bridge, m, undefined, f.key).then(
+          (page) => {
+            const now = firstPages.get(key)
+            if (!now || now.ahead) {
+              firstPages.set(key, {...page, ahead: true})
+              return
+            }
+            /* A view already shown: what's new goes into what it showed, nothing taken away, so coming back to it finds it current. */
+            const merged = keepAll(keepGroupKeys(page.notifications, now.notifications), now.notifications)
+            firstPages.set(key, {...now, notifications: merged.list, ...(merged.replaced ? {cursor: page.cursor, done: !page.cursor} : {})})
+            if (m === 'public' && f.key === 'all') writeKept(bridge.clients.did, merged.list, merged.replaced ? page.cursor : now.cursor)
+          },
+          () => aheadAt.delete(key),
+        )
+      }
     }
   }
+
 
   /*
    * The end is no more to ask for. A page can come back with nothing to show
@@ -459,11 +547,24 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
     try {
       const page = await fetchNotificationsPage(bridge, mode(), first ? undefined : cursor(), filter())
       if (gen !== generation) return
-      if (first) firstPages.set(pageKey(), page)
-      /* A first page over one shown from before: what's unchanged stays as it is. */
-      setItems((prev) => (first ? shareList(prev, keepGroupKeys(page.notifications, prev), (n) => n.id) : [...prev, ...page.notifications]))
-      setCursor(page.cursor)
-      setDone(atEnd(page))
+      if (first) {
+        /* A first page over what was shown: added to it, nothing taken away; what's unchanged stays as it is. */
+        const shown = items()
+        const fresh = keepGroupKeys(page.notifications, shown)
+        const merged = keepAll(fresh, shown)
+        const gone = await walledNow(merged.list.filter((n) => !fresh.some((f) => f.id === n.id)))
+        if (gen !== generation) return
+        setItems(shareList(items(), gone.size ? merged.list.filter((n) => !gone.has(n.id)) : merged.list, (n) => n.id))
+        if (merged.replaced || !cursor()) {
+          setCursor(page.cursor)
+          setDone(atEnd(page))
+        }
+      } else {
+        setItems((prev) => addPage(prev, page.notifications))
+        setCursor(page.cursor)
+        setDone(atEnd(page))
+      }
+      remember()
       /* Only All marks what it loads as seen. */
       if (first && filter() === 'all') seeUpTo(seenMark(page))
     } catch (e) {
@@ -521,7 +622,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
     setFresh(undefined)
     const shown = items()
     const incoming = keepGroupKeys(page.notifications, shown)
-    const merged = mergeFresh(incoming, shown)
+    const merged = keepAll(incoming, shown)
     const had = new Set(shown.map((n) => n.id))
     for (const n of incoming) if (!had.has(n.id) && shown.length) arrived.add(n.id)
     if (scroll.top() > 0) scroll.scrollTo(0)
@@ -531,6 +632,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
       setDone(atEnd(page))
     }
     setLoading(false)
+    remember()
     if (filter() === 'all') seeUpTo(seenMark(page))
   }
 
@@ -609,11 +711,11 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
       generation++
       arrived.clear()
       setFresh(undefined)
-      /* What this view had (read ahead, or from before) shows at once while it's brought up to date. */
-      const had = firstPages.get(pageKey())
+      /* What this view showed when last left (or read ahead, or kept on the device) shows at once, then new ones are added to it. */
+      const had = firstPages.get(pageKey()) ?? (mode() === 'public' && filter() === 'all' ? readKept(bridge.clients.did) : undefined)
       setItems(had?.notifications ?? [])
       setCursor(had?.cursor)
-      setDone(false)
+      setDone(!!had?.done)
       setLoading(false)
       void load(true)
     }),
