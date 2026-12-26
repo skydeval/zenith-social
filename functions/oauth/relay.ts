@@ -78,8 +78,9 @@ async function assertion(env: Env, clientId: string, issuer: string): Promise<st
 async function serverMetadata(origin: string): Promise<Record<string, unknown>> {
   const hit = metadataCache.get(origin)
   if (hit && hit.at > Date.now() - METADATA_TTL_MS) return hit.meta
-  const res = await fetch(`${origin}/.well-known/oauth-authorization-server`, {headers: {accept: 'application/json'}, redirect: 'error'})
-  if (!res.ok) throw new Error('no authorization server there')
+  const res = await fetch(`${origin}/.well-known/oauth-authorization-server`, {headers: {accept: 'application/json'}, redirect: 'manual'})
+  /* Redirects aren't followed (manual): anything but a plain 200 means no server there. */
+  if (res.status !== 200) throw new Error('no authorization server there')
   const meta = (await res.json()) as Record<string, unknown>
   metadataCache.set(origin, {at: Date.now(), meta})
   return meta
@@ -138,7 +139,8 @@ export const onRequestPost = async ({request, env}: Ctx): Promise<Response> => {
   if (ua) headers.set('user-agent', ua)
   let upstream: Response
   try {
-    upstream = await fetch(target.href, {method: 'POST', headers, body: form.toString(), redirect: 'error'})
+    /* Never followed: a redirect from a sign-in endpoint is passed back as it is (Workers don't offer redirect: error). */
+    upstream = await fetch(target.href, {method: 'POST', headers, body: form.toString(), redirect: 'manual'})
   } catch {
     return json(502, 'server_error', 'the authorization server didn’t answer')
   }
