@@ -15,6 +15,9 @@ import {A} from '@solidjs/router'
 import {parentUnavailable, replyParentAuthor, type Slice, sliceOf, trimSlices} from '../lib/feed-slice'
 import {postPath} from '../lib/paths'
 import {PostCard} from './PostCard'
+import {moderatePostView} from '../lib/moderation'
+import {isDeleted} from '../state/post-actions'
+import {isShownAcrossBlock} from '#/horizon/thread-lens/public-views'
 import {VirtualRow} from './VirtualRow'
 
 /*
@@ -264,8 +267,14 @@ export function FeedList(props: {feed: Feed; label: string; empty?: string; live
             const slice = sliceFor(item)
             const trim = () => trims().get(item)
             const parentShown = () => !!trim()?.parent && !!slice.parent
+            /*
+             * The feed's own post dropped (a muted word, a filter, deleted):
+             * the posts above it go too, or the line under them would run on
+             * into the next, unrelated post.
+             */
+            const dropped = createMemo(() => isDeleted(item.post.uri) || moderatePostView(item.post, 'list', {acrossBlock: !!(item as {acrossBlock?: boolean}).acrossBlock || isShownAcrossBlock(item.post.uri)}).filter)
             const card = () => (
-              <Show when={!trim()?.hidden}>
+              <Show when={!trim()?.hidden && !dropped()}>
                 <Show when={!parentShown() && parentUnavailable(item)}>
                   <p class="post-replyto pad-x reply-parent-missing">Replying to a post that isn’t available</p>
                 </Show>
