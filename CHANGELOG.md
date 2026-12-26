@@ -5,14 +5,15 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.3.112–0.3.116] - 2026-12-26
+## [0.3.112–0.3.117] - 2026-12-26
 
 ### Added
 
 - Post alerts in one box. In Notifications' All, new posts from accounts
-  you get alerts for are gathered into a single box, with who posted, the
-  newest few posts and a button to see them all in Post alerts, instead
-  of each post standing as its own notification.
+  you get alerts for are gathered into a single box, with who posted and the
+  newest few posts, instead of each post standing as its own
+  notification. Tap the box to see every post alert, in a column of its
+  own on the desktop.
 
 ### Fixed
 
