@@ -808,7 +808,7 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .post-alerts-post .notif-subject-text { -webkit-line-clamp: 3; }
 .post-alerts-who { color: var(--fg); }
 .post-alerts { color: inherit; text-decoration: none; }
-.post-alerts:hover { background: color-mix(in srgb, var(--fg) 4%, transparent); }
+.post-alerts:hover { background: color-mix(in srgb, var(--fg) 4%, transparent); text-decoration: none; }
 .post-alerts:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .notif-icon { color: var(--accent); }
 .notif-icon svg { width: 22px; height: 22px; }
@@ -1482,6 +1482,10 @@ a.tag:hover { text-decoration: underline; }
 .col-live:hover { color: var(--fg); }
 .col-live:has(input:checked) { color: var(--accent); }
 /* No height of its own, so the pill floats over the list; flex-start keeps the pill its own height instead of squashing it to the row's 0. */
+/* Notifications' tabs, both rows, stay at the top while the list scrolls; Show N new hangs just below them. */
+.notif-tabs { position: sticky; top: 0; z-index: 8; background: var(--surface); }
+.notif-tabs > .feed-tabs { position: static; }
+.notif-tabs > .notif-new { position: relative; }
 .notif-new { position: sticky; top: 0; z-index: 3; height: 0; display: flex; justify-content: center; align-items: flex-start; overflow: visible; }
 /* The phone's round arrow and its count (phone.css): not on the desktop's pill. */
 .notif-new-btn .new-up, .notif-new-btn .new-count { display: none; }

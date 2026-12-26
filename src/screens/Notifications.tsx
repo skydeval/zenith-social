@@ -888,6 +888,8 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
           </Show>
         </div>
       </Show>
+      {/* The tabs stay at the top while the list scrolls, with Show N new hanging below them. */}
+      <div class="notif-tabs">
       <Show when={!props.only && modes().length > 1}>
         <div class="feed-tabs" role="group" aria-label="Notification kinds">
           <For each={modes()}>
@@ -937,6 +939,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
             </span>
           </button>
         </Show>
+      </div>
       </div>
       <ol
         ref={listEl}
