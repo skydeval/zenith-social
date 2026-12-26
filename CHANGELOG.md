@@ -10,10 +10,9 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 ### Added
 
 - Post alerts in one box. In Notifications' All, new posts from accounts
-  you get alerts for are gathered into a single box, with who posted and the
-  newest few posts, instead of each post standing as its own
-  notification. Tap the box to see every post alert, in a column of its
-  own on the desktop.
+  you get alerts for are gathered into a single box saying who posted,
+  instead of each post standing as its own notification. Tap the box to
+  see every post alert, in a column of its own on the desktop.
 
 ### Changed
 

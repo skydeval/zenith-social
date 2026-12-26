@@ -339,13 +339,11 @@ function InviteRow(props: {n: NotificationView}) {
   )
 }
 
-/* How many of the box's newest posts it shows; all of them are a tap away. */
-const ALERTS_SHOWN = 2
 export const POST_ALERTS_PATH = '/notifications/post-alerts'
 
 /*
- * All's box of post alerts: everyone you get alerts for who posted and the
- * newest few posts in short. The whole box is one link, to every post
+ * All's box of post alerts: everyone you get alerts for who posted, in one
+ * line. The whole box is one link, to every post
  * alert (a column of its own in the deck); its spoken name is the line
  * that says who posted, not all the text in it.
  */
@@ -392,26 +390,6 @@ function PostAlertsRow(props: {n: NotificationView}) {
           {ago(props.n.indexedAt, now())}
         </time>
       </p>
-      <div class="post-alerts-list" aria-hidden="true">
-        <For each={items().slice(0, ALERTS_SHOWN)}>
-          {(it) => (
-            <div class="notif-subject post-alerts-post">
-              <span>
-                <b class="post-alerts-who">{displayName(it.actor)}</b>
-                <span class="muted"> · {ago(it.post.indexedAt, now())}</span>
-              </span>
-              <Show when={it.post.record.text || !postThumbs(it.post.embed).length}>
-                <span class="notif-subject-text">{it.post.record.text || 'A post'}</span>
-              </Show>
-              <Show when={postThumbs(it.post.embed).length}>
-                <span class="notif-thumbs" classList={{covered: !!it.post.labels?.some((l) => COVERING_LABELS.has(l.val))}}>
-                  <For each={postThumbs(it.post.embed).slice(0, 4)}>{(t) => <img src={t.src} alt="" loading="lazy" />}</For>
-                </span>
-              </Show>
-            </div>
-          )}
-        </For>
-      </div>
     </A>
   )
 }
