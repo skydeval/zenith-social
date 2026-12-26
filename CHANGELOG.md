@@ -5,6 +5,15 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.121] - 2026-12-26
+
+### Changed
+
+- You're no longer asked to sign in again every two weeks. Signing in now
+  lasts much longer, and you stay signed in for as long as you keep using
+  Zenith Social. Nothing to do: you'll pick it up the next time your
+  sign-in renews.
+
 ## [0.3.112–0.3.120] - 2026-12-26
 
 ### Added
