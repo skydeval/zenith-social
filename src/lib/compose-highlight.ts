@@ -95,3 +95,36 @@ export function highlightPieces(text: string, limit: number): Piece[] {
   }
   return out
 }
+
+/** Mirror text in what may break between lines: spaces on their own, and runs with no space in them (`run`: holds slanted text). */
+export type MirrorGroup = {pieces: Piece[]; run: boolean}
+
+/*
+ * The mirror behind the text box draws italic as slanted boxes, one per word,
+ * and a browser may break a line on either side of such a box, where the text
+ * box sees one word ("*supposed*" would wrap before its closing mark). So the
+ * pieces are cut at spaces, and each stretch between spaces that holds italic
+ * becomes one group the mirror keeps unbroken: lines then break only where
+ * the text box's do.
+ */
+export function mirrorGroups(pieces: Piece[], italic: number): MirrorGroup[] {
+  const out: MirrorGroup[] = []
+  let cur: Piece[] = []
+  let curSpace: boolean | undefined
+  const flush = () => {
+    if (!cur.length) return
+    out.push({pieces: cur, run: !curSpace && cur.some((p) => !!(p.style && p.style & italic))})
+    cur = []
+  }
+  for (const p of pieces) {
+    for (const part of p.text.split(/(\s+)/)) {
+      if (!part) continue
+      const space = /^\s+$/.test(part)
+      if (curSpace !== undefined && space !== curSpace) flush()
+      curSpace = space
+      cur.push({...p, text: part})
+    }
+  }
+  flush()
+  return out
+}

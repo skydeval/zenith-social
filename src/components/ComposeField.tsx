@@ -1,7 +1,7 @@
 import {createMemo, createSignal, createUniqueId, For, onCleanup, Show, type JSX} from 'solid-js'
 
 import {app} from '../lexicons'
-import {highlightPieces} from '../lib/compose-highlight'
+import {highlightPieces, mirrorGroups, type Piece} from '../lib/compose-highlight'
 import {BOLD, CODE, CODEBLOCK, ITALIC, STRIKE} from '../lib/marks'
 import {suggestActors} from '../lib/handle-query'
 import {mentionAt} from '../lib/mention-query'
@@ -38,30 +38,32 @@ export function ComposeField(props: {
   small?: boolean
 }): JSX.Element {
   const pieces = createMemo(() => highlightPieces(props.value, props.limit))
+  /* Cut at spaces, each stretch holding italic kept unbroken (mirrorGroups). */
+  const groups = createMemo(() => mirrorGroups(pieces(), ITALIC))
+  const piece = (p: Piece): JSX.Element =>
+    p.kind || p.over || p.style ? (
+      <span
+        class={p.kind ? `cf-${p.kind}` : undefined}
+        classList={{
+          'cf-over': !!p.over,
+          'cf-bold': !!(p.style! & BOLD),
+          'cf-strike': !!(p.style! & STRIKE),
+          'cf-code': !!(p.style! & CODE),
+          'cf-codeblock': !!(p.style! & CODEBLOCK),
+        }}
+      >
+        {p.style! & ITALIC && !/^\s+$/.test(p.text) ? <span class="cf-italic">{p.text}</span> : p.text}
+      </span>
+    ) : (
+      p.text
+    )
   const mention = mentionBox(props)
   const images = (list: FileList | null | undefined) => [...(list ?? [])].filter((f) => f.type.startsWith('image/') || f.type.startsWith('video/'))
   return (
     <div class="cf" classList={{small: !!props.small}}>
       <div class="cf-mirror" aria-hidden="true">
-        <For each={pieces()}>
-          {(p) =>
-            p.kind || p.over || p.style ? (
-              <span
-                class={p.kind ? `cf-${p.kind}` : undefined}
-                classList={{
-                  'cf-over': !!p.over,
-                  'cf-bold': !!(p.style! & BOLD),
-                  'cf-strike': !!(p.style! & STRIKE),
-                  'cf-code': !!(p.style! & CODE),
-                  'cf-codeblock': !!(p.style! & CODEBLOCK),
-                }}
-              >
-                {p.style! & ITALIC ? <Slanted text={p.text} /> : p.text}
-              </span>
-            ) : (
-              p.text
-            )
-          }
+        <For each={groups()}>
+          {(g) => (g.run ? <span class="cf-run">{g.pieces.map(piece)}</span> : g.pieces.map(piece))}
         </For>
         {/* Keeps a last empty line its height. */}
         {'​'}
@@ -244,12 +246,3 @@ function mentionBox(props: {value: string; onInput: (value: string) => void}) {
   return {listId, shown, activeId: () => (shown() ? optionId(active()) : undefined), check, onKey, close, list, status}
 }
 
-/*
- * Italic behind the text box: each word slanted on its own (a transform only
- * works on a box, and a word's box wraps where the text box's word does), so
- * every letter keeps its width and the caret stays on it. A real italic face
- * is narrower and would pull the caret off.
- */
-function Slanted(props: {text: string}): JSX.Element {
-  return <For each={props.text.split(/(\s+)/)}>{(w) => (w && !/^\s+$/.test(w) ? <span class="cf-italic">{w}</span> : w)}</For>
-}

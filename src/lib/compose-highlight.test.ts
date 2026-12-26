@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {highlightPieces, overflowAt} from './compose-highlight'
+import {highlightPieces, mirrorGroups, overflowAt} from './compose-highlight'
 
 const join = (ps: {text: string}[]) => ps.map((p) => p.text).join('')
 
@@ -45,5 +45,27 @@ describe('composer highlighting', () => {
       ['**', 'marker'],
       [' 2 * 3', ''],
     ])
+  })
+})
+
+describe('mirrorGroups: italic never wraps apart from its marks', () => {
+  const I = 2
+  it('keeps "*supposed*" one unbroken group, and spaces apart', () => {
+    const pieces = [
+      {text: 'the latter is '},
+      {text: '*', kind: 'marker' as const},
+      {text: 'supposed', style: I},
+      {text: '*', kind: 'marker' as const},
+      {text: ' to take'},
+    ]
+    const g = mirrorGroups(pieces, I)
+    expect(g.map((x) => [x.pieces.map((p) => p.text).join(''), x.run])).toEqual([
+      ['the', false], [' ', false], ['latter', false], [' ', false], ['is', false], [' ', false],
+      ['*supposed*', true], [' ', false], ['to', false], [' ', false], ['take', false],
+    ])
+  })
+  it('cuts several slanted words at their spaces', () => {
+    const g = mirrorGroups([{text: '*', kind: 'marker' as const}, {text: 'a b', style: I}, {text: '*', kind: 'marker' as const}], I)
+    expect(g.map((x) => [x.pieces.map((p) => p.text).join(''), x.run])).toEqual([['*a', true], [' ', false], ['b*', true]])
   })
 })

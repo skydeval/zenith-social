@@ -1931,7 +1931,10 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .cf-marker { color: var(--muted); }
 /* Formatting behind the text box, none of it changing a letter's width: bold as an outline, italic as a slant, code as a shade (same font). */
 .cf-bold { -webkit-text-stroke: 0.03em currentColor; }
+/* Slanted word by word (a transform needs a box), so each letter keeps its width and the caret stays on it; a real italic face is narrower. */
 .cf-italic { display: inline-block; transform: skewX(-11deg); }
+/* A stretch with no spaces that holds italic: one box, so it wraps only where the text box's word does. */
+.cf-run { display: inline-block; }
 .cf-strike, .cf-strike .cf-italic { text-decoration: line-through; }
 .cf-code, .cf-codeblock { background: color-mix(in srgb, var(--fg) 12%, var(--bg)); border-radius: 3px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 18%, var(--bg)); }
 .cf-over { background: color-mix(in srgb, var(--danger) 28%, transparent); border-radius: 3px; }
