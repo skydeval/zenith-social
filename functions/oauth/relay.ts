@@ -80,7 +80,7 @@ async function serverMetadata(origin: string): Promise<Record<string, unknown>> 
   if (hit && hit.at > Date.now() - METADATA_TTL_MS) return hit.meta
   const res = await fetch(`${origin}/.well-known/oauth-authorization-server`, {headers: {accept: 'application/json'}, redirect: 'manual'})
   /* Redirects aren't followed (manual): anything but a plain 200 means no server there. */
-  if (res.status !== 200) throw new Error('no authorization server there')
+  if (res.status !== 200) throw new Error(`no authorization server there (${res.status})`)
   const meta = (await res.json()) as Record<string, unknown>
   metadataCache.set(origin, {at: Date.now(), meta})
   return meta
@@ -110,8 +110,8 @@ export const onRequestPost = async ({request, env}: Ctx): Promise<Response> => {
   let meta: Record<string, unknown>
   try {
     meta = await serverMetadata(target.origin)
-  } catch {
-    return json(502, 'server_error', 'couldn’t read the authorization server')
+  } catch (e) {
+    return json(502, 'server_error', `couldn’t read the authorization server: ${e instanceof Error ? e.message : 'no answer'}`)
   }
   /* Signed only for a real authorization server, at exactly one of its own endpoints. */
   const issuer = typeof meta.issuer === 'string' ? meta.issuer.replace(/\/+$/, '') : ''
