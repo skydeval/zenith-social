@@ -409,13 +409,16 @@ const aheadAt = new Map<string, number>()
  * shown in All doesn't go because a later read left it out.
  */
 const KEPT_ROWS = 150
+const KEPT_VERSION = 2
 const keptKey = (did: string) => `zenith.notifications.all.${did}`
 function readKept(did: string): (NotificationsPage & {done?: boolean}) | undefined {
   try {
     const raw = localStorage.getItem(keptKey(did))
-    const v = raw ? (JSON.parse(raw) as {notifications?: unknown; cursor?: unknown}) : undefined
+    const v = raw ? (JSON.parse(raw) as {notifications?: unknown; cursor?: unknown; v?: unknown}) : undefined
     if (!v || !Array.isArray(v.notifications)) return undefined
-    return {notifications: v.notifications as NotificationView[], ...(typeof v.cursor === 'string' ? {cursor: v.cursor} : {}), requestedAt: 0}
+    /* A cursor kept before All's pages were merged in time order goes on from the wrong places: its rows stay, and paging starts again from the top's. */
+    const cursor = typeof v.cursor === 'string' && v.v === KEPT_VERSION ? v.cursor : undefined
+    return {notifications: v.notifications as NotificationView[], ...(cursor ? {cursor} : {}), requestedAt: 0}
   } catch {
     return undefined
   }
@@ -425,7 +428,7 @@ function writeKept(did: string, notifications: NotificationView[], cursor: strin
   /* The cursor goes on from the end of the whole list; past what's kept, paging starts again from the kept end's page. */
   const keep = rows.length === notifications.length ? cursor : undefined
   try {
-    localStorage.setItem(keptKey(did), JSON.stringify({notifications: rows, ...(keep ? {cursor: keep} : {})}))
+    localStorage.setItem(keptKey(did), JSON.stringify({v: KEPT_VERSION, notifications: rows, ...(keep ? {cursor: keep} : {})}))
   } catch {
     /* Storage full: kept in memory until the page is closed. */
   }

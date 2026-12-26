@@ -352,7 +352,8 @@ export const ALL_STREAMS: string[][] = [
 ]
 
 /**
- * Marks a merged (All) page cursor: each list's place, null once it's done.
+ * Marks a merged (All) page cursor: for each list, where it's up to (null
+ * once it's done).
  */
 const MERGED_PREFIX = 'horizon-all:'
 
@@ -360,26 +361,83 @@ export function isMergedCursor(cursor: string | undefined): boolean {
   return !!cursor?.startsWith(MERGED_PREFIX)
 }
 
+/*
+ * Where one list is up to: the page it's in (read with cursor `c`, none for
+ * the top) and the last notification taken from it (`u`, at `t`), none if
+ * nothing has been yet. The page is read again from `c` and what comes
+ * after that notification is next, so new notifications arriving at the
+ * top in between change nothing.
+ */
+type ListPlace = {c?: string; u?: string; t?: string}
+
 function readMergedCursor(
   cursor: string | undefined,
   count: number,
-): Array<string | null | undefined> {
-  const top = Array.from({length: count}, () => undefined)
+): Array<ListPlace | null> {
+  const top = Array.from({length: count}, () => ({}))
   if (!cursor || !isMergedCursor(cursor)) return top
   try {
     const at = JSON.parse(cursor.slice(MERGED_PREFIX.length)) as unknown
-    return Array.isArray(at) && at.length === count
-      ? at.map(c => (typeof c === 'string' ? c : null))
-      : top
+    if (!Array.isArray(at) || at.length !== count) return top
+    return at.map(v => {
+      if (v === null) return null
+      /* An older cursor: each list's next page. */
+      if (typeof v === 'string') return {c: v}
+      if (typeof v !== 'object') return {}
+      const o = v as Record<string, unknown>
+      return {
+        ...(typeof o.c === 'string' ? {c: o.c} : {}),
+        ...(typeof o.u === 'string' ? {u: o.u} : {}),
+        ...(typeof o.t === 'string' ? {t: o.t} : {}),
+      }
+    })
   } catch {
     return top
   }
 }
 
+/*
+ * Pages further down a list, read for All, kept ten minutes so the next
+ * page doesn't read the same one again. The top is always read fresh: it's
+ * where new notifications come in.
+ */
+type ListRead = Awaited<ReturnType<typeof listPage>>
+const listReadsBy = new WeakMap<Client, Map<string, {at: number; read: Promise<ListRead>}>>()
+const LIST_READS_KEPT = 40
+function readList(
+  client: Client,
+  cursor: string | undefined,
+  reasons: string[],
+): Promise<ListRead> {
+  /* Per client: each account's own. */
+  let listReads = listReadsBy.get(client)
+  if (!listReads) listReadsBy.set(client, (listReads = new Map()))
+  const key = `${reasons.join(',')}|${cursor ?? ''}`
+  if (!cursor) return listPage(client, cursor, reasons)
+  const kept = listReads.get(key)
+  if (kept && Date.now() - kept.at < 600_000) return kept.read
+  const read = listPage(client, cursor, reasons)
+  listReads.set(key, {at: Date.now(), read})
+  read.catch(() => listReads.delete(key))
+  while (listReads.size > LIST_READS_KEPT) {
+    listReads.delete(listReads.keys().next().value!)
+  }
+  return read
+}
+
+/* What in a page comes after the last notification taken from it. */
+function after(list: Notification[], place: ListPlace): Notification[] {
+  if (!place.u) return list
+  const at = list.findIndex(n => n.uri === place.u)
+  if (at >= 0) return list.slice(at + 1)
+  return place.t ? list.filter(n => n.indexedAt < place.t!) : list
+}
+
 /**
- * A page of the All tab: the same page of every list in `streams`, each
- * read with `listNotifications` as its own tab reads it, merged, grouped on
- * the client and hydrated. Nothing a list returns is held back.
+ * A page of the All tab: every list in `streams` (each read with
+ * `listNotifications` as its own tab reads it) merged newest first, grouped
+ * on the client and hydrated. Nothing a list returns is left out, and
+ * each page is older than the one before.
  */
 export async function fetchMergedPage({
   client,
@@ -408,7 +466,11 @@ export async function fetchMergedPage({
 
 /**
  * The notifications of a merged page, newest first, and the next page's
- * cursor (none at the end).
+ * cursor (none at the end). The lists are merged one notification at a
+ * time, the newest of their next ones each time, so a busy list (likes)
+ * and a quiet one (follows) come out in time order together: a page
+ * never holds an hour of likes beside a week of follows, with the likes in
+ * between turning up a page later above what's been read.
  */
 export async function readMerged(
   client: Client,
@@ -419,33 +481,63 @@ export async function readMerged(
   cursor: string | undefined
   seenAt: string | undefined
 }> {
-  const at = readMergedCursor(cursor, streams.length)
-  const reads = await Promise.all(
-    streams.map((reasons, i) =>
-      at[i] === null
-        ? undefined
-        : listPage(client, at[i] ?? undefined, reasons),
-    ),
-  )
-  const seen = new Set<string>()
-  const notifications: Notification[] = []
-  for (const read of reads) {
-    for (const n of read?.notifications ?? []) {
-      if (seen.has(n.uri) || !isInGroupedFeed('all', n)) continue
-      seen.add(n.uri)
-      notifications.push(n)
+  const places = readMergedCursor(cursor, streams.length)
+  const next: Array<Notification[]> = streams.map(() => [])
+  const more: Array<string | undefined> = streams.map(() => undefined)
+  let seenAt: string | undefined
+  /* A list's page, from where it's up to. */
+  const load = async (i: number) => {
+    const place = places[i]!
+    const page = await readList(client, place.c, streams[i]!)
+    seenAt ??= page.seenAt
+    next[i] = after(page.notifications, place)
+    more[i] = page.cursor
+  }
+  /* Each list's next notification at hand, reading on where a page is used up; a list with no more is done. */
+  const ready = async (i: number) => {
+    for (let reads = 0; places[i] && !next[i]!.length; reads++) {
+      if (!more[i] || reads >= MAX_EMPTY_READS) {
+        places[i] = null
+        return
+      }
+      places[i] = {c: more[i]}
+      await load(i)
     }
   }
-  notifications.sort((a, b) => b.indexedAt.localeCompare(a.indexedAt))
-  const next = reads.map(read => read?.cursor ?? null)
+  await Promise.all(places.map((p, i) => (p ? load(i) : undefined)))
+
+  const seen = new Set<string>()
+  const notifications: Notification[] = []
+  while (notifications.length < LIST_PAGE_SIZE) {
+    await Promise.all(places.map((p, i) => (p ? ready(i) : undefined)))
+    let pick = -1
+    for (let i = 0; i < places.length; i++) {
+      if (!places[i]) continue
+      const head = next[i]![0]!
+      if (pick < 0 || head.indexedAt > next[pick]![0]!.indexedAt) pick = i
+    }
+    if (pick < 0) break
+    const n = next[pick]!.shift()!
+    places[pick] = {...places[pick], u: n.uri, t: n.indexedAt}
+    if (seen.has(n.uri) || !isInGroupedFeed('all', n)) continue
+    seen.add(n.uri)
+    notifications.push(n)
+  }
+  /* A list whose page is used up and has no more is done now, not a read later. */
+  for (let i = 0; i < places.length; i++) {
+    if (places[i] && !next[i]!.length && !more[i]) places[i] = null
+  }
   return {
     notifications,
-    cursor: next.some(c => c !== null)
-      ? MERGED_PREFIX + JSON.stringify(next)
+    cursor: places.some(p => p !== null)
+      ? MERGED_PREFIX + JSON.stringify(places)
       : undefined,
-    seenAt: reads.find(r => r)?.seenAt,
+    seenAt,
   }
 }
+
+/* Pages in a row that come back empty before a list counts as done. */
+const MAX_EMPTY_READS = 5
 
 /**
  * Reads the posts of `uris` a page refers to.
