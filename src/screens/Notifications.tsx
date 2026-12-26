@@ -340,7 +340,7 @@ function InviteRow(props: {n: NotificationView}) {
 }
 
 /* How many of the box's newest posts it shows; all of them are a tap away. */
-const ALERTS_SHOWN = 3
+const ALERTS_SHOWN = 2
 export const POST_ALERTS_PATH = '/notifications/post-alerts'
 
 /*
