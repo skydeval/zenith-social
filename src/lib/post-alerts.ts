@@ -1,41 +1,68 @@
 /*
- * Post alerts in All: every new post from accounts you get alerts for goes
- * into one box, instead of each standing as its own notification. The box
- * sits where its newest post would, holds each post once (newest first),
- * and is unread while any of them is.
+ * Post alerts in All: new posts from accounts you get alerts for go into
+ * boxes, instead of each standing as its own notification. A box holds the
+ * posts that came in one after another: once five minutes have passed
+ * since its first post, or any other notification has come in after it,
+ * the next post starts a new box above, and the old box stays as it was.
+ * Each box sits where its newest post would, holds each post once (newest
+ * first), and is unread while any of them is.
  */
 
 export const POST_ALERTS_ID = 'post-alerts'
+/* How long a box takes in new posts, from its first. */
+export const BOX_SPAN_MS = 5 * 60_000
 
 type AlertItem = {post: {uri: string; indexedAt?: string}; actor: {did: string}}
 type Row = {id: string; type: string; isRead: boolean; indexedAt: string; items?: AlertItem[]}
 
+const isAlert = (n: Row) => n.type === 'subscribedPost' && !!n.items?.length
+const time = (s: string | undefined) => {
+  const t = Date.parse(s ?? '')
+  return Number.isFinite(t) ? t : 0
+}
+
 export function boxPostAlerts<T extends Row>(list: T[]): T[] {
-  const first = list.findIndex((n) => n.type === 'subscribedPost' && n.items?.length)
-  if (first < 0) return list
+  if (!list.some(isAlert)) return list
+  /* Every row and every alerted post (once), by time, newest first; rows of the same time keep their order. */
+  type Entry = {row: T; t: number; i: number} | {post: AlertItem; read: boolean; base: T; t: number; i: number}
+  const entries: Entry[] = []
   const seen = new Set<string>()
-  const items: AlertItem[] = []
-  let read = true
-  let newest = list[first]!.indexedAt
-  for (const n of list) {
-    if (n.type !== 'subscribedPost' || !n.items?.length) continue
-    if (!n.isRead) read = false
-    if (Date.parse(n.indexedAt) > Date.parse(newest)) newest = n.indexedAt
-    for (const it of n.items) {
+  list.forEach((n, i) => {
+    if (!isAlert(n)) return void entries.push({row: n, t: time(n.indexedAt), i})
+    for (const it of n.items!) {
       if (seen.has(it.post.uri)) continue
       seen.add(it.post.uri)
-      items.push(it)
+      entries.push({post: it, read: n.isRead, base: n, t: time(it.post.indexedAt) || time(n.indexedAt), i})
     }
-  }
-  const at = (it: AlertItem) => Date.parse(it.post.indexedAt ?? '') || 0
-  items.sort((a, b) => at(b) - at(a))
-  const box = {...list[first]!, id: POST_ALERTS_ID, type: 'postAlerts', isRead: read, indexedAt: newest, items} as T
-  const out: T[] = []
-  list.forEach((n, i) => {
-    if (i === first) out.push(box)
-    else if (!(n.type === 'subscribedPost' && n.items?.length)) out.push(n)
   })
-  return out
+  entries.sort((a, b) => b.t - a.t || a.i - b.i)
+  /* From the oldest up: a post joins the box below it while that box is open. */
+  type Box = {start: number; newest: number; items: AlertItem[]; read: boolean; base: T}
+  const out: (T | Box)[] = []
+  let open: Box | undefined
+  for (let k = entries.length - 1; k >= 0; k--) {
+    const e = entries[k]!
+    if ('row' in e) {
+      out.push(e.row)
+      open = undefined
+      continue
+    }
+    if (open && e.t - open.start <= BOX_SPAN_MS) {
+      open.items.unshift(e.post)
+      open.newest = Math.max(open.newest, e.t)
+      if (!e.read) open.read = false
+      continue
+    }
+    open = {start: e.t, newest: e.t, items: [e.post], read: e.read, base: e.base}
+    out.push(open)
+  }
+  out.reverse()
+  return out.map((x) => {
+    if (!('start' in x)) return x
+    /* Keyed by its first post, so a box keeps its place and its row as posts join it. */
+    const first = x.items[x.items.length - 1]!.post.uri
+    return {...x.base, id: `${POST_ALERTS_ID}:${first}`, type: 'postAlerts', isRead: x.read, indexedAt: new Date(x.newest).toISOString(), items: x.items} as T
+  })
 }
 
 /** The posters, each once, newest first. */

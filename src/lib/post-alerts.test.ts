@@ -5,21 +5,42 @@ import {alertPosters, boxPostAlerts, POST_ALERTS_ID, splitPostAlerts} from './po
 const post = (uri: string, t: string, did: string) => ({post: {uri, indexedAt: t}, actor: {did}})
 const row = (id: string, type: string, t: string, extra: object = {}) => ({id, type, isRead: true, indexedAt: t, ...extra})
 
-describe('post alerts in one box', () => {
-  it('puts every post alert into one box where the newest one was, each post once, newest first', () => {
+describe('post alert boxes', () => {
+  type Box = ReturnType<typeof row> & {items: ReturnType<typeof post>[]}
+  const ids = (out: {id: string}[]) => out.map((n) => n.id)
+  it('puts posts that come in together into one box, each post once, newest first', () => {
     const list = [
       row('like1', 'like', '2026-12-26T10:00:00Z'),
-      row('s1', 'subscribedPost', '2026-12-26T09:00:00Z', {isRead: false, items: [post('p3', '2026-12-26T09:00:00Z', 'ann'), post('p2', '2026-12-26T08:00:00Z', 'bo')]}),
+      row('s1', 'subscribedPost', '2026-12-26T09:03:00Z', {isRead: false, items: [post('p3', '2026-12-26T09:03:00Z', 'ann'), post('p2', '2026-12-26T09:01:00Z', 'bo')]}),
+      row('s2', 'subscribedPost', '2026-12-26T09:00:00Z', {items: [post('p2', '2026-12-26T09:01:00Z', 'bo'), post('p1', '2026-12-26T09:00:00Z', 'ann')]}),
       row('reply1', 'reply', '2026-12-26T07:00:00Z'),
-      row('s2', 'subscribedPost', '2026-12-25T09:00:00Z', {items: [post('p2', '2026-12-26T08:00:00Z', 'bo'), post('p1', '2026-12-25T09:00:00Z', 'ann')]}),
     ]
     const out = boxPostAlerts(list)
-    expect(out.map((n) => n.id)).toEqual(['like1', POST_ALERTS_ID, 'reply1'])
-    const box = out[1] as (typeof list)[number] & {items: ReturnType<typeof post>[]}
+    expect(ids(out)).toEqual(['like1', `${POST_ALERTS_ID}:p1`, 'reply1'])
+    const box = out[1] as Box
     expect(box.type).toBe('postAlerts')
     expect(box.isRead).toBe(false)
+    expect(box.indexedAt).toBe('2026-12-26T09:03:00.000Z')
     expect(box.items.map((i) => i.post.uri)).toEqual(['p3', 'p2', 'p1'])
     expect(alertPosters(box.items).map((a) => a.did)).toEqual(['ann', 'bo'])
+  })
+  it('starts a new box five minutes after a box began', () => {
+    const list = [row('s1', 'subscribedPost', '2026-12-26T09:10:00Z', {items: [post('p3', '2026-12-26T09:10:00Z', 'a'), post('p2', '2026-12-26T09:04:00Z', 'b'), post('p1', '2026-12-26T09:00:00Z', 'c')]})]
+    const out = boxPostAlerts(list) as Box[]
+    expect(ids(out)).toEqual([`${POST_ALERTS_ID}:p3`, `${POST_ALERTS_ID}:p1`])
+    expect(out[1]!.items.map((i) => i.post.uri)).toEqual(['p2', 'p1'])
+  })
+  it('starts a new box once another notification came in after it', () => {
+    const list = [
+      row('s1', 'subscribedPost', '2026-12-26T09:02:00Z', {items: [post('p2', '2026-12-26T09:02:00Z', 'a'), post('p1', '2026-12-26T09:00:00Z', 'b')]}),
+    ]
+    const withLike = [row('like1', 'like', '2026-12-26T09:01:00Z'), ...list].sort((x, y) => y.indexedAt.localeCompare(x.indexedAt))
+    expect(ids(boxPostAlerts(withLike))).toEqual([`${POST_ALERTS_ID}:p2`, 'like1', `${POST_ALERTS_ID}:p1`])
+  })
+  it('keeps a box under the same key as posts join it', () => {
+    const before = boxPostAlerts([row('s1', 'subscribedPost', '2026-12-26T09:00:00Z', {items: [post('p1', '2026-12-26T09:00:00Z', 'a')]})])
+    const after = boxPostAlerts([row('s1', 'subscribedPost', '2026-12-26T09:02:00Z', {items: [post('p2', '2026-12-26T09:02:00Z', 'b'), post('p1', '2026-12-26T09:00:00Z', 'a')]})])
+    expect(ids(after)).toEqual(ids(before))
   })
   it('leaves a list without post alerts as it is', () => {
     const list = [row('like1', 'like', '2026-12-26T10:00:00Z')]
