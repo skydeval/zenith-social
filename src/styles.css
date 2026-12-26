@@ -1845,9 +1845,17 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
   background: linear-gradient(to top, rgb(0 0 0 / 0.75), transparent);
   opacity: 0; transform: translateY(4px); transition: opacity 0.15s, transform 0.15s;
 }
-/* Kept up by keyboard focus only: a click or a drag leaves focus behind, and the bar would stay long after the pointer's gone. */
-.mc:hover .mc-bar, .mc:has(:focus-visible) .mc-bar, .mc.paused .mc-bar { opacity: 1; transform: none; }
-@media (hover: none) { .mc-bar { opacity: 1; transform: none; } }
+/*
+ * Kept up by keyboard focus only: a click or a drag leaves focus behind, and the bar would stay long after the pointer's gone.
+ * Touch (MediaControls): `awake` from a touch until half a second after the last; a tap's leftover hover doesn't count.
+ * Down, it can't be pressed: a tap where it was only brings it up.
+ */
+.mc-bar { pointer-events: none; }
+@media (hover: hover) { .mc:hover .mc-bar, .mc.paused .mc-bar { opacity: 1; transform: none; pointer-events: auto; } }
+.mc:has(:focus-visible) .mc-bar, .mc.awake .mc-bar { opacity: 1; transform: none; pointer-events: auto; }
+/* A narrow player shows the time played without the length, so every button fits. */
+.mc { container: mc / inline-size; }
+@container mc (max-width: 340px) { .mc-dur { display: none; } }
 @media (prefers-reduced-motion: reduce) { .mc-bar { transition: none; } }
 .mc-btn { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 8px; background: none; color: #fff; font: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
 .mc-btn:hover { background: rgb(255 255 255 / 0.15); }
@@ -2049,7 +2057,7 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .mc-volpop { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); display: none; padding: 10px 8px 8px; border-radius: 10px; background: rgb(0 0 0 / 0.72); }
 /* Pointed at (a touch screen's tap leaves a hover behind, so not there), or focused: letting go of the slider gives up its focus (MediaControls). */
 @media (hover: hover) { .mc-volwrap:hover .mc-volpop { display: block; } }
-.mc-volwrap:focus-within .mc-volpop { display: block; }
+.mc-volwrap:has(:focus-visible) .mc-volpop, .mc-volwrap.open .mc-volpop { display: block; }
 .mc-vol {
   display: block; width: 6px; height: 84px; margin: 0; writing-mode: vertical-lr; direction: rtl;
   appearance: none; -webkit-appearance: none; border-radius: 3px; cursor: pointer;

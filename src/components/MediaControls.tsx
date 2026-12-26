@@ -12,7 +12,10 @@ import type {MenuItem} from './Menu'
 /*
  * Zenith's own video controls, the same for a post's video and a YouTube
  * player: a bar along the bottom (shown while the pointer is over the video,
- * while focus is in it, or while it's paused) and a right-click menu.
+ * while focus is in it, or while it's paused; on a touch screen, from a touch
+ * until half a second after the last one) and a right-click menu. Loop and
+ * pop out are in the menu and on their keys, which keeps the bar short
+ * enough for a phone.
  * A click on the picture plays or pauses; a double-click goes full screen.
  * Keys, with focus in the player: Space or K plays and pauses, M mutes,
  * the left and right arrows step back and forward five seconds, up and down
@@ -44,6 +47,9 @@ export type MediaApi = {
   /** The browser's picture-in-picture: a system window over other tabs and apps (uploaded videos only). */
   pip?: {active: () => boolean; toggle(): void}
 }
+
+/* How long the bar stays up after the last touch. */
+const TOUCH_BAR_MS = 500
 
 export const copyText = (text: string) =>
   void navigator.clipboard?.writeText(text).then(
@@ -85,6 +91,37 @@ export function MediaControls(props: {
 }) {
   let surface: HTMLDivElement | undefined
   const [full, setFull] = createSignal(false)
+  /*
+   * Touch: the bar is up from a touch on the player until half a second
+   * after the last finger lifts, so it doesn't sit over the picture (and
+   * its captions). The volume slider, opened from the speaker, goes the
+   * moment you let go of it.
+   */
+  const [awake, setAwake] = createSignal(false)
+  const [volOpen, setVolOpen] = createSignal(false)
+  const fingers = new Set<number>()
+  let sleep: ReturnType<typeof setTimeout> | undefined
+  const lifted = (e: PointerEvent) => {
+    if (!fingers.delete(e.pointerId) || fingers.size) return
+    clearTimeout(sleep)
+    sleep = setTimeout(() => {
+      setAwake(false)
+      setVolOpen(false)
+    }, TOUCH_BAR_MS)
+  }
+  const touched = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse') return
+    fingers.add(e.pointerId)
+    clearTimeout(sleep)
+    setAwake(true)
+  }
+  window.addEventListener('pointerup', lifted)
+  window.addEventListener('pointercancel', lifted)
+  onCleanup(() => {
+    clearTimeout(sleep)
+    window.removeEventListener('pointerup', lifted)
+    window.removeEventListener('pointercancel', lifted)
+  })
   const toggle = () => (props.api.playing() ? props.api.pause() : props.api.play())
   /* CC turns back on the track last chosen. */
   let lastTrack = -1
@@ -166,7 +203,7 @@ export function MediaControls(props: {
   }
 
   return (
-    <div class="mc" classList={{paused: !props.api.playing()}} onKeyDown={onKey} onClick={(e) => e.stopPropagation()}>
+    <div class="mc" classList={{paused: !props.api.playing(), awake: awake()}} onKeyDown={onKey} onClick={(e) => e.stopPropagation()} onPointerDown={touched}>
       {/*
        * The picture: click to play or pause, double-click for full screen, right-click for the menu.
        * Out of the Tab order: the bar's Play button does the same, and is the way in by keyboard.
@@ -186,11 +223,9 @@ export function MediaControls(props: {
             <PauseGlyph />
           </Show>
         </button>
-        <button type="button" class="mc-btn" aria-label="Loop" aria-pressed={props.api.loop()} onClick={() => props.api.setLoop(!props.api.loop())}>
-          <LoopGlyph />
-        </button>
         <span class="mc-time" aria-hidden="true">
-          {formatTime(props.api.time())} / {formatTime(props.api.duration())}
+          {formatTime(props.api.time())}
+          <span class="mc-dur"> / {formatTime(props.api.duration())}</span>
         </span>
         <input
           class="mc-seek"
@@ -205,8 +240,15 @@ export function MediaControls(props: {
           style={{'--done': `${props.api.duration() ? (props.api.time() / props.api.duration()) * 100 : 0}%`}}
         />
         {/* Volume: a slider that rises from the speaker button while it's pointed at or focused. */}
-        <div class="mc-volwrap">
-          <button type="button" class="mc-btn" aria-label={props.api.muted() ? 'Unmute' : 'Mute'} aria-pressed={props.api.muted()} onClick={() => props.api.setMuted(!props.api.muted())}>
+        <div class="mc-volwrap" classList={{open: volOpen()}}>
+          <button
+            type="button"
+            class="mc-btn"
+            aria-label={props.api.muted() ? 'Unmute' : 'Mute'}
+            aria-pressed={props.api.muted()}
+            onPointerDown={(e) => e.pointerType !== 'mouse' && setVolOpen(true)}
+            onClick={() => props.api.setMuted(!props.api.muted())}
+          >
             <Show when={props.api.muted()} fallback={<SoundGlyph />}>
               <MutedGlyph />
             </Show>
@@ -223,11 +265,13 @@ export function MediaControls(props: {
               aria-valuetext={props.api.muted() ? 'Muted' : `${Math.round(props.api.volume() * 100)}%`}
               onInput={(e) => props.api.setVolume(Number(e.currentTarget.value) / 100)}
               onPointerDown={(e) => {
-                /* Let go and the slider gives up focus, so it and the bar drop at once (the keyboard keeps it). */
+                /* Held open while it's dragged; let go and it goes at once, and gives up focus (the keyboard keeps it). */
                 const el = e.currentTarget
+                setVolOpen(true)
                 const done = () => {
                   window.removeEventListener('pointerup', done)
                   window.removeEventListener('pointercancel', done)
+                  setVolOpen(false)
                   el.blur()
                 }
                 window.addEventListener('pointerup', done)
@@ -252,13 +296,6 @@ export function MediaControls(props: {
             <span aria-hidden="true">CC</span>
           </button>
         </Show>
-        <Show when={props.api.popOut}>
-          {(po) => (
-            <button type="button" class="mc-btn" aria-label={po().active() ? 'Bring back into the post' : 'Pop out'} aria-pressed={po().active()} onClick={() => po().toggle()}>
-              <PopGlyph />
-            </button>
-          )}
-        </Show>
         <button type="button" class="mc-btn" aria-label={full() ? 'Exit full screen' : 'Full screen'} onClick={toggleFull}>
           <FullGlyph />
         </button>
@@ -279,8 +316,6 @@ const svg = (d: string) => (
 )
 const PlayGlyph = () => svg('M8 5v14l11-7z')
 const PauseGlyph = () => svg('M6 5h4v14H6zM14 5h4v14h-4z')
-const LoopGlyph = () => svg('M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z')
 const SoundGlyph = () => svg('M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z')
 const MutedGlyph = () => svg('M3 9v6h4l5 5V4L7 9H3zm13.6 3 2.7-2.7-1.4-1.4-2.7 2.7-2.7-2.7-1.4 1.4 2.7 2.7-2.7 2.7 1.4 1.4 2.7-2.7 2.7 2.7 1.4-1.4z')
-const PopGlyph = () => svg('M3 5h18v14H3zM5 7v10h14V7zM12 11h6v5h-6z')
 const FullGlyph = () => svg('M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z')

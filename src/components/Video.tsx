@@ -2,7 +2,7 @@ import {createEffect, createSignal, on, onCleanup, onMount, Show} from 'solid-js
 
 import {directSourceUrl, playsAsDirectSource, videoPreload} from '#/horizon/video/playback'
 
-import {setSettings, settings} from '../state/settings'
+import {popOutOnScrollNow, setPopOutOnScrollNow, settings} from '../state/settings'
 import {copyText, type MediaApi, MediaControls, saveFile} from './MediaControls'
 import {createPopOut, PopOutFrame} from './PopOut'
 import type {MenuItem} from './Menu'
@@ -189,7 +189,7 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
             void el.play().catch(() => {})
           })
         } else if (!po.active() && document.pictureInPictureElement !== el && !el.paused) {
-          const keep = settings.popOutOnScroll && chosen && !props.gif && !el.muted && el.volume > 0
+          const keep = popOutOnScrollNow() && chosen && !props.gif && !el.muted && el.volume > 0
           if (keep && ratio < 0.3) {
             poppedOne?.()
             autoPopped = true
@@ -310,7 +310,7 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
         else po.toggle()
       },
     },
-    popOnScroll: {on: () => settings.popOutOnScroll, set: (on) => setSettings('popOutOnScroll', on)},
+    popOnScroll: {on: popOutOnScrollNow, set: setPopOutOnScrollNow},
     /* The browser's own picture-in-picture: a system window that stays on top of other tabs and apps. */
     pip: document.pictureInPictureEnabled
       ? {

@@ -7,7 +7,8 @@ import {Choice, Group, LinkRows, PrefsStatus, SettingsPage, Toggle} from '../../
 import {accountPrefs, accountPrefsError, changeAccountPrefs} from '../../state/account-prefs'
 import {normalizeSort} from '../../lib/settings-edits'
 import {refreshHomeFeeds} from '../../state/home'
-import {setSettings, settings} from '../../state/settings'
+import {popOutOnScrollNow, setPopOutOnScrollNow, setSettings, settings} from '../../state/settings'
+import {phone} from '../../lib/phone'
 
 /*
  * Content and media, with its sub-pages. Thread, Following
@@ -39,9 +40,9 @@ export function ContentAndMediaSettings() {
         <Toggle
           id="pop-out-on-scroll"
           label="Pop out videos when scrolled away"
-          description="A video you're watching (you pressed play or turned the sound on) keeps playing in a floating player when you scroll past it, and goes back when you scroll back. Off, it stops."
-          checked={settings.popOutOnScroll}
-          onChange={(v) => setSettings('popOutOnScroll', v)}
+          description={`A video you're watching (you pressed play or turned the sound on) keeps playing in a floating player when you scroll past it, and goes back when you scroll back. Off, it stops.${phone() ? ' This is the setting for phone-sized screens.' : ''}`}
+          checked={popOutOnScrollNow()}
+          onChange={setPopOutOnScrollNow}
         />
       </Group>
       <Group title="Spoilers">

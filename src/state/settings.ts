@@ -1,6 +1,7 @@
 import {applyingRemote, registerSynced, touchSynced} from './synced'
 import {createEffect, createRoot} from 'solid-js'
 import {createStore, reconcile, type SetStoreFunction} from 'solid-js/store'
+import {phone} from '../lib/phone'
 
 import {type Appearance, DEFAULT_APPEARANCE} from '#/horizon/appearance/model'
 import {DEFAULT_SOFTNESS, type SoftnessValues} from '#/horizon/backdrops/softness'
@@ -41,6 +42,8 @@ export type AppSettings = {
   disableAutoplay: boolean
   /** A video you're watching pops out into the floating player when scrolled away, instead of stopping. */
   popOutOnScroll: boolean
+  /** The same on a phone, where it's off unless turned on: a floating player covers too much of a small screen. */
+  popOutOnScrollPhone: boolean
   subtitlesEnabled: boolean
   /** "Use Bluesky's moderation" turned off (only takes effect for adults). */
   bskyModerationOff: boolean
@@ -155,6 +158,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   externalEmbeds: {},
   disableAutoplay: prefersReducedMotion(),
   popOutOnScroll: true,
+  popOutOnScrollPhone: false,
   subtitlesEnabled: true,
   bskyModerationOff: false,
   hiddenPosts: [],
@@ -287,3 +291,7 @@ for (const field of SYNCED_FIELDS) {
     },
   })
 }
+
+/* Whether a video you're watching pops out when scrolled away, on this screen size. */
+export const popOutOnScrollNow = () => (phone() ? settings.popOutOnScrollPhone : settings.popOutOnScroll)
+export const setPopOutOnScrollNow = (on: boolean) => setSettings(phone() ? 'popOutOnScrollPhone' : 'popOutOnScroll', on)
