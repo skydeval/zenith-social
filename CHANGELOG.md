@@ -5,6 +5,14 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.112] - 2026-12-26
+
+### Fixed
+
+- In feeds, when a reply was hidden by a muted word, the post it answered
+  stayed with its thread line running on into the next, unrelated post.
+  The post it answered is now hidden along with it.
+
 ## [0.3.108–0.3.111] - 2026-12-25
 
 ### Changed
