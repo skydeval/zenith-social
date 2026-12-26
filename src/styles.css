@@ -802,6 +802,12 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .notif-list .unread { box-shadow: inset 3px 0 0 var(--accent); }
 .notif-avatars { display: flex; gap: 4px; flex-wrap: wrap; }
 .notif-line { margin: 0; overflow-wrap: anywhere; }
+.post-alerts-bell .icon { width: 1em; height: 1em; vertical-align: -0.15em; margin-right: 4px; }
+.post-alerts-list { list-style: none; margin: 0; padding: 0 0 0 10px; display: grid; gap: 10px; border-left: 2px solid var(--thread-line); }
+.post-alerts-post { gap: 4px; }
+.post-alerts-post .notif-subject-text { -webkit-line-clamp: 3; }
+.post-alerts-who { color: var(--fg); }
+.post-alerts-all { justify-self: start; }
 .notif-icon { color: var(--accent); }
 .notif-icon svg { width: 22px; height: 22px; }
 .notif-who { color: var(--fg); font-weight: 600; }

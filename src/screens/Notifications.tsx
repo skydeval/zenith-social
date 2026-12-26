@@ -23,6 +23,7 @@ import {pollRowText} from '../horizon/poll-notifications'
 import {displayName, postPath, profilePath} from '../lib/paths'
 import {umbraeWalled} from '../lib/moderation'
 import {shareList} from '../lib/keep-same'
+import {alertPosters, boxPostAlerts} from '../lib/post-alerts'
 import {addPage, AT_TOP_PX, countNew, keepAll, onlyNew, seenMark} from '../lib/notif-new'
 import {ago, fullDate, now} from '../lib/time'
 import {useApp} from '../state/api-context'
@@ -338,8 +339,88 @@ function InviteRow(props: {n: NotificationView}) {
   )
 }
 
+/* How many of the box's newest posts it shows; the rest are a tap away in Post alerts. */
+const ALERTS_SHOWN = 3
+
+/*
+ * All's box of post alerts: everyone you get alerts for who posted, the
+ * newest few posts in short, and a button to see them all in Post alerts.
+ */
+function PostAlertsRow(props: {n: NotificationView; onSeeAll?: () => void}) {
+  const items = () => (props.n.items ?? []).filter((it) => !umbraeWalled(it.actor.did))
+  const posters = () => alertPosters(items())
+  const others = () => posters().length - 1
+  const headId = () => `pa-${props.n.indexedAt.replace(/[^0-9]/g, '')}`
+  return (
+    <article class="notif post-alerts" classList={{unread: !props.n.isRead}} aria-labelledby={headId()}>
+      <div class="notif-avatars" role="group" aria-label="Everyone who posted">
+        <For each={posters().slice(0, 6)}>
+          {(a) => (
+            <A href={profilePath(a.handle)} aria-label={`${displayName(a)}, @${a.handle}`}>
+              <Avatar profile={a} size={28} />
+            </A>
+          )}
+        </For>
+      </div>
+      <p class="notif-line" id={headId()}>
+        <span class="sr">{props.n.isRead ? '' : 'Unread: '}</span>
+        <span class="post-alerts-bell" aria-hidden="true"><BellIcon /></span>
+        New posts from{' '}
+        <Show when={posters()[0]} fallback={<b>people you get alerts for</b>}>
+          {(a) => (
+            <>
+              <b class="notif-who">{displayName(a())}</b>
+              <Show when={others() > 0}>
+                <span class="notif-who">
+                  {' '}
+                  and {others()} other{others() === 1 ? '' : 's'}
+                </span>
+              </Show>
+            </>
+          )}
+        </Show>
+        <span class="dot" aria-hidden="true">
+          {' '}
+          ·{' '}
+        </span>
+        <time class="muted" datetime={props.n.indexedAt}>
+          {ago(props.n.indexedAt, now())}
+          <span class="sr">, {fullDate(props.n.indexedAt)}</span>
+        </time>
+      </p>
+      <ul class="post-alerts-list">
+        <For each={items().slice(0, ALERTS_SHOWN)}>
+          {(it) => (
+            <li>
+              <A href={postPath(it.post.uri)} class="notif-subject post-alerts-post">
+                <span>
+                  <b class="post-alerts-who">{displayName(it.actor)}</b>
+                  <span class="muted"> · {ago(it.post.indexedAt, now())}</span>
+                </span>
+                <Show when={it.post.record.text || !postThumbs(it.post.embed).length}>
+                  <span class="notif-subject-text">{it.post.record.text || 'A post'}</span>
+                </Show>
+                <Show when={postThumbs(it.post.embed).length}>
+                  <span class="notif-thumbs" classList={{covered: !!it.post.labels?.some((l) => COVERING_LABELS.has(l.val))}}>
+                    <For each={postThumbs(it.post.embed).slice(0, 4)}>{(t) => <img src={t.src} alt={t.alt} loading="lazy" />}</For>
+                  </span>
+                </Show>
+              </A>
+            </li>
+          )}
+        </For>
+      </ul>
+      <Show when={props.onSeeAll}>
+        <button type="button" class="btn post-alerts-all" onClick={() => props.onSeeAll?.()}>
+          {items().length > ALERTS_SHOWN ? `See all ${items().length} in Post alerts` : 'Open Post alerts'}
+        </button>
+      </Show>
+    </article>
+  )
+}
+
 /** `arrived`: came in while the list was shown, so it slides in at the top. */
-function Row(props: {n: NotificationView; arrived?: boolean; root: () => Element | null | undefined}) {
+function Row(props: {n: NotificationView; arrived?: boolean; root: () => Element | null | undefined; onSeeAlerts?: () => void}) {
   return (
     <VirtualRow as="li" classList={{arrived: !!props.arrived}} root={props.root}>
       <div class="row-in">
@@ -356,6 +437,9 @@ function Row(props: {n: NotificationView; arrived?: boolean; root: () => Element
               <NotifPost post={p()} parent={props.n.parent} unread={!props.n.isRead} />
             </div>
           )}
+        </Match>
+        <Match when={props.n.type === 'postAlerts' && props.n.items}>
+          <PostAlertsRow n={props.n} onSeeAll={props.onSeeAlerts} />
         </Match>
         <Match when={props.n.type === 'subscribedPost' && props.n.items}>
           {(items) => <For each={items()}>{(it) => <NotifPost post={it.post} parent={it.parent} unread={!props.n.isRead} />}</For>}
@@ -465,7 +549,9 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
    * anything more is read.
    */
   const [built, setBuilt] = createSignal(BUILD_STEP)
-  const builtItems = createMemo(() => items().slice(0, built()))
+  /* In All, post alerts go into one box (Post alerts lists them one by one). */
+  const shownItems = createMemo(() => (filter() === 'all' ? boxPostAlerts(items()) : items()))
+  const builtItems = createMemo(() => shownItems().slice(0, built()))
   /* Rows put in above the built ones push them down: the window grows by as many, so none goes from under you. */
   const setItemsAbove = (next: NotificationView[]) => {
     const grew = next.length - items().length
@@ -752,7 +838,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
   const [nearEnd, setNearEnd] = createSignal(false)
   createEffect(() => {
     if (!nearEnd() || loading() || error()) return
-    const more = built() < items().length
+    const more = built() < shownItems().length
     if (!more && (done() || !cursor())) return
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
@@ -862,7 +948,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
           {(n) => (
             /* Everyone in it is in an Umbrae block with you: dropped, as the AppView drops notifications across a public block. */
             <Show when={!notifWalled(n())}>
-              <Row n={n()} arrived={arrived.has(n().id)} root={() => scroll.root()} />
+              <Row n={n()} arrived={arrived.has(n().id)} root={() => scroll.root()} onSeeAlerts={filters().some((f) => f.key === 'activity') ? () => setFilter('activity') : undefined} />
             </Show>
           )}
         </KeyedFor>
@@ -881,7 +967,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
         <Show when={loading()}>
           <span class="muted">Loading…</span>
         </Show>
-        <Show when={done() && !loading() && !error() && built() >= items().length}>
+        <Show when={done() && !loading() && !error() && built() >= shownItems().length}>
           <span class="muted">{items().length ? 'That’s everything.' : 'No notifications yet.'}</span>
         </Show>
       </div>
