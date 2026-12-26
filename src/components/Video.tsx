@@ -109,6 +109,8 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
    * video service serves); hls.js, much larger, only if that can't start or
    * fails while playing, picking up where it stopped.
    */
+  /* How far past its playlist's length a stream may run before it's taken as misread. */
+  const LENGTH_SLACK_S = 60
   const attachLight = async () => {
     const {canPlayHls, createHlsPlayer} = await import('@bsky.app/hls')
     if (!el || !canPlayHls()) throw new Error('unsupported')
@@ -120,14 +122,31 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
     video.addEventListener('play', () => light === p && p.setPreload('auto'), {once: true})
     /* Its captions are the element's own tracks: the CC menu reads them as they come. */
     p.on('subtitles', () => readTracks())
-    p.on('error', () => {
+    const fallBack = () => {
       if (light !== p) return
+      video.removeEventListener('durationchange', checkLength)
       const at = video.currentTime
       const wasPlaying = !video.paused
       p.destroy()
       light = undefined
-      void attachHlsJs(at, wasPlaying).catch((e) => setError(e instanceof Error ? e.message : String(e)))
-    })
+      void attachHlsJs(listed !== undefined && at > listed ? 0 : at, wasPlaying).catch((e) => setError(e instanceof Error ? e.message : String(e)))
+    }
+    p.on('error', fallBack)
+    /*
+     * A stream whose first timestamps sit just below zero (a slow frame rate
+     * with reordered frames) wraps round to about 26½ hours in MPEG-TS's
+     * clock. This player doesn't undo that wrap and raises no error: the
+     * video shows a length of a day or more and never plays. Longer than its
+     * playlist by far, it goes to hls.js, which does.
+     */
+    let listed: number | undefined
+    const checkLength = () => {
+      const d = video.duration
+      if (!Number.isFinite(d) || d <= 0) return
+      if (listed === undefined) listed = d
+      else if (d > listed * 2 + LENGTH_SLACK_S) fallBack()
+    }
+    video.addEventListener('durationchange', checkLength)
   }
   const attachHlsJs = async (at = 0, resume = false) => {
     if (!el) return

@@ -261,7 +261,7 @@ export function Search(props: {inColumn?: boolean}) {
                       role="option"
                       aria-selected={active() === i()}
                       class="typeahead-option"
-                      classList={{active: active() === i(), walled: !!relationTag(p)}}
+                      classList={{active: active() === i(), walled: blockWalled(p)}}
                       tabIndex={-1}
                       onMouseDown={(e) => e.preventDefault()}
                       onMouseEnter={() => setActive(i())}

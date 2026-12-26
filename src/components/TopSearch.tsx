@@ -214,7 +214,7 @@ export function TopSearch() {
                   role="option"
                   aria-selected={active() === first() + i() + 1}
                   class="typeahead-option"
-                  classList={{active: active() === first() + i() + 1, walled: !!relationTag(p)}}
+                  classList={{active: active() === first() + i() + 1, walled: blockWalled(p)}}
                   tabIndex={-1}
                   onMouseDown={(e) => e.preventDefault()}
                   onMouseEnter={() => setActive(first() + i() + 1)}
