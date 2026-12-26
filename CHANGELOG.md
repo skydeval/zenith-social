@@ -5,6 +5,14 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.122] - 2026-12-26
+
+### Fixed
+
+- Opening Post alerts could slow the page right down, or make the browser
+  warn that it was slowing it down. The posts are now put in a few at a
+  time as you scroll.
+
 ## [0.3.121] - 2026-12-26
 
 ### Changed
