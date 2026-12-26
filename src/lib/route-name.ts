@@ -11,6 +11,7 @@ const FIXED: Record<string, string> = {
   '/messages': 'Chats',
   '/messages/settings': 'Chat settings',
   '/notifications': 'Notifications',
+  '/notifications/post-alerts': 'Post alerts',
   '/settings': 'Settings',
   '/settings/saved-feeds': 'Pinned feeds',
   '/settings/threads': 'Thread preferences',

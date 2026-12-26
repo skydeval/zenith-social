@@ -339,32 +339,37 @@ function InviteRow(props: {n: NotificationView}) {
   )
 }
 
-/* How many of the box's newest posts it shows; the rest are a tap away in Post alerts. */
+/* How many of the box's newest posts it shows; all of them are a tap away. */
 const ALERTS_SHOWN = 3
+export const POST_ALERTS_PATH = '/notifications/post-alerts'
 
 /*
- * All's box of post alerts: everyone you get alerts for who posted, the
- * newest few posts in short, and a button to see them all in Post alerts.
+ * All's box of post alerts: everyone you get alerts for who posted and the
+ * newest few posts in short. The whole box is one link, to every post
+ * alert (a column of its own in the deck); its spoken name is the line
+ * that says who posted, not all the text in it.
  */
-function PostAlertsRow(props: {n: NotificationView; onSeeAll?: () => void}) {
+function PostAlertsRow(props: {n: NotificationView}) {
   const items = () => (props.n.items ?? []).filter((it) => !umbraeWalled(it.actor.did))
   const posters = () => alertPosters(items())
   const others = () => posters().length - 1
-  const headId = () => `pa-${props.n.indexedAt.replace(/[^0-9]/g, '')}`
+  const who = () => {
+    const first = posters()[0]
+    if (!first) return 'people you get alerts for'
+    return others() > 0 ? `${displayName(first)} and ${others()} other${others() === 1 ? '' : 's'}` : displayName(first)
+  }
   return (
-    <article class="notif post-alerts" classList={{unread: !props.n.isRead}} aria-labelledby={headId()}>
-      <div class="notif-avatars" role="group" aria-label="Everyone who posted">
-        <For each={posters().slice(0, 6)}>
-          {(a) => (
-            <A href={profilePath(a.handle)} aria-label={`${displayName(a)}, @${a.handle}`}>
-              <Avatar profile={a} size={28} />
-            </A>
-          )}
-        </For>
+    <A
+      href={POST_ALERTS_PATH}
+      class="notif post-alerts"
+      classList={{unread: !props.n.isRead}}
+      aria-label={`${props.n.isRead ? '' : 'Unread: '}New posts from ${who()}, ${fullDate(props.n.indexedAt)}. Open post alerts`}
+    >
+      <div class="notif-avatars" aria-hidden="true">
+        <For each={posters().slice(0, 6)}>{(a) => <Avatar profile={a} size={28} noCard />}</For>
       </div>
-      <p class="notif-line" id={headId()}>
-        <span class="sr">{props.n.isRead ? '' : 'Unread: '}</span>
-        <span class="post-alerts-bell" aria-hidden="true"><BellIcon /></span>
+      <p class="notif-line" aria-hidden="true">
+        <span class="post-alerts-bell"><BellIcon /></span>
         New posts from{' '}
         <Show when={posters()[0]} fallback={<b>people you get alerts for</b>}>
           {(a) => (
@@ -379,48 +384,40 @@ function PostAlertsRow(props: {n: NotificationView; onSeeAll?: () => void}) {
             </>
           )}
         </Show>
-        <span class="dot" aria-hidden="true">
+        <span class="dot">
           {' '}
           ·{' '}
         </span>
         <time class="muted" datetime={props.n.indexedAt}>
           {ago(props.n.indexedAt, now())}
-          <span class="sr">, {fullDate(props.n.indexedAt)}</span>
         </time>
       </p>
-      <ul class="post-alerts-list">
+      <div class="post-alerts-list" aria-hidden="true">
         <For each={items().slice(0, ALERTS_SHOWN)}>
           {(it) => (
-            <li>
-              <A href={postPath(it.post.uri)} class="notif-subject post-alerts-post">
-                <span>
-                  <b class="post-alerts-who">{displayName(it.actor)}</b>
-                  <span class="muted"> · {ago(it.post.indexedAt, now())}</span>
+            <div class="notif-subject post-alerts-post">
+              <span>
+                <b class="post-alerts-who">{displayName(it.actor)}</b>
+                <span class="muted"> · {ago(it.post.indexedAt, now())}</span>
+              </span>
+              <Show when={it.post.record.text || !postThumbs(it.post.embed).length}>
+                <span class="notif-subject-text">{it.post.record.text || 'A post'}</span>
+              </Show>
+              <Show when={postThumbs(it.post.embed).length}>
+                <span class="notif-thumbs" classList={{covered: !!it.post.labels?.some((l) => COVERING_LABELS.has(l.val))}}>
+                  <For each={postThumbs(it.post.embed).slice(0, 4)}>{(t) => <img src={t.src} alt="" loading="lazy" />}</For>
                 </span>
-                <Show when={it.post.record.text || !postThumbs(it.post.embed).length}>
-                  <span class="notif-subject-text">{it.post.record.text || 'A post'}</span>
-                </Show>
-                <Show when={postThumbs(it.post.embed).length}>
-                  <span class="notif-thumbs" classList={{covered: !!it.post.labels?.some((l) => COVERING_LABELS.has(l.val))}}>
-                    <For each={postThumbs(it.post.embed).slice(0, 4)}>{(t) => <img src={t.src} alt={t.alt} loading="lazy" />}</For>
-                  </span>
-                </Show>
-              </A>
-            </li>
+              </Show>
+            </div>
           )}
         </For>
-      </ul>
-      <Show when={props.onSeeAll}>
-        <button type="button" class="btn post-alerts-all" onClick={() => props.onSeeAll?.()}>
-          {items().length > ALERTS_SHOWN ? `See all ${items().length} in Post alerts` : 'Open Post alerts'}
-        </button>
-      </Show>
-    </article>
+      </div>
+    </A>
   )
 }
 
 /** `arrived`: came in while the list was shown, so it slides in at the top. */
-function Row(props: {n: NotificationView; arrived?: boolean; root: () => Element | null | undefined; onSeeAlerts?: () => void}) {
+function Row(props: {n: NotificationView; arrived?: boolean; root: () => Element | null | undefined}) {
   return (
     <VirtualRow as="li" classList={{arrived: !!props.arrived}} root={props.root}>
       <div class="row-in">
@@ -439,7 +436,7 @@ function Row(props: {n: NotificationView; arrived?: boolean; root: () => Element
           )}
         </Match>
         <Match when={props.n.type === 'postAlerts' && props.n.items}>
-          <PostAlertsRow n={props.n} onSeeAll={props.onSeeAlerts} />
+          <PostAlertsRow n={props.n} />
         </Match>
         <Match when={props.n.type === 'subscribedPost' && props.n.items}>
           {(items) => <For each={items()}>{(it) => <NotifPost post={it.post} parent={it.parent} unread={!props.n.isRead} />}</For>}
@@ -519,7 +516,8 @@ function writeKept(did: string, notifications: NotificationView[], cursor: strin
 }
 
 /** `pauseLive`: called when new ones arrive while you're scrolled down; the column's Live switch turns off until you turn it back on. */
-export function Notifications(props: {inColumn?: boolean; live?: () => boolean; pauseLive?: () => void}) {
+/** `only`: one tab on its own, as a page (Post alerts, opened from All's box): no tabs, its own title. */
+export function Notifications(props: {inColumn?: boolean; live?: () => boolean; pauseLive?: () => void; only?: 'activity'}) {
   const {bridge} = useApp()
   const scroll = useScrollRoot()
   const live = () => props.live?.() ?? false
@@ -534,7 +532,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
   }
   const [mode, setMode] = createSignal<NotificationsMode>('public')
   /* Filter pills within each view; a view starts on All. */
-  const [filter, setFilter] = createSignal<NotificationsFilter>('all')
+  const [filter, setFilter] = createSignal<NotificationsFilter>(props.only ?? 'all')
   const features = useTick(subscribePrismFeatures)
   const activityShown = () => (features(), servesFeature(ACTIVITY_FEATURE, bridge.clients.did))
   /* Umbrae has one list: no pills. */
@@ -813,7 +811,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
     ),
   )
 
-  createEffect(on(mode, () => setFilter('all'), {defer: true}))
+  createEffect(on(mode, () => setFilter(props.only ?? 'all'), {defer: true}))
   createEffect(
     on([mode, filter], () => {
       generation++
@@ -851,7 +849,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
   })
 
   onMount(() => {
-    setScreenTitle('Notifications')
+    setScreenTitle(props.only ? 'Post alerts' : 'Notifications')
     /* A moment after it opens, so the shown view's own read goes first. */
     const ahead = setTimeout(readOtherAhead, 1500)
     /* Umbrae turns on a moment after start (its grant is read from the sign-in): its view is read ahead then. */
@@ -878,17 +876,19 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
   })
 
   return (
-    <section aria-labelledby={props.inColumn ? undefined : 'notif-title'} aria-label={props.inColumn ? 'Notifications' : undefined}>
+    <section aria-labelledby={props.inColumn ? undefined : 'notif-title'} aria-label={props.inColumn ? (props.only ? 'Post alerts' : 'Notifications') : undefined}>
       <div ref={seenStrip} class="seen-strip" aria-hidden="true" />
       <Show when={!props.inColumn}>
         <div class="screen-head">
-          <h1 id="notif-title">Notifications</h1>
-          <button type="button" class="btn" onClick={() => openInDeck({kind: 'notifications'})}>
-            Open as a column
-          </button>
+          <h1 id="notif-title">{props.only ? 'Post alerts' : 'Notifications'}</h1>
+          <Show when={!props.only}>
+            <button type="button" class="btn" onClick={() => openInDeck({kind: 'notifications'})}>
+              Open as a column
+            </button>
+          </Show>
         </div>
       </Show>
-      <Show when={modes().length > 1}>
+      <Show when={!props.only && modes().length > 1}>
         <div class="feed-tabs" role="group" aria-label="Notification kinds">
           <For each={modes()}>
             {(m) => (
@@ -910,7 +910,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
           </For>
         </div>
       </Show>
-      <div class="pills" role="group" aria-label="Show" hidden={filters().length < 2} onPointerDown={(e) => dragScroll(e, e.currentTarget)} onWheel={(e) => wheelScroll(e, e.currentTarget)}>
+      <div class="pills" role="group" aria-label="Show" hidden={!!props.only || filters().length < 2} onPointerDown={(e) => dragScroll(e, e.currentTarget)} onWheel={(e) => wheelScroll(e, e.currentTarget)}>
         <For each={filters()}>
           {(f) => (
             <button type="button" class="pill-btn" classList={{active: filter() === f.key}} aria-pressed={filter() === f.key} onClick={() => (filter() === f.key ? void refreshNow() : setFilter(f.key))}>
@@ -948,7 +948,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
           {(n) => (
             /* Everyone in it is in an Umbrae block with you: dropped, as the AppView drops notifications across a public block. */
             <Show when={!notifWalled(n())}>
-              <Row n={n()} arrived={arrived.has(n().id)} root={() => scroll.root()} onSeeAlerts={filters().some((f) => f.key === 'activity') ? () => setFilter('activity') : undefined} />
+              <Row n={n()} arrived={arrived.has(n().id)} root={() => scroll.root()} />
             </Show>
           )}
         </KeyedFor>

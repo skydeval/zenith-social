@@ -99,6 +99,7 @@ export function AppRoutes() {
           <Route path="/hashtag/:tag" component={Hashtag} />
           <Route path="/topic/:topic" component={Topic} />
           <Route path="/notifications" component={() => <Notifications />} />
+          <Route path="/notifications/post-alerts" component={() => <Notifications only="activity" />} />
           <Route path="/search" component={() => <Search />} />
           <Route path="/saved" component={() => <Saved />} />
           <Route path="/settings" component={Settings} />
