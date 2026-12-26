@@ -5,6 +5,25 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.124] - 2026-12-26
+
+### Added
+
+- Hashtag feeds. On a hashtag's column, choose Pin as a feed from its
+  menu (or right-click its title) and the hashtag joins your feeds in the
+  menu, opening on the tab you pinned it from (Top or Latest). It's yours
+  alone, saved with your account, so it's there on every device you sign
+  in on. Unpin it from the same menu or by right-clicking it in Feeds.
+
+### Changed
+
+- Post alerts in All start a new box once a box is five minutes old or
+  something else has come in above it, instead of adding to the old one.
+
+### Fixed
+
+- Unmuting a hashtag straight after muting it now works.
+
 ## [0.3.123] - 2026-12-26
 
 ### Changed

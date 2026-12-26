@@ -33,3 +33,12 @@ export function tabTitle(page: string | undefined, unread: number, atLeast = fal
   const label = unread > 999 ? '999+' : unread > 0 ? `${Math.floor(unread)}${atLeast ? '+' : ''}` : ''
   return `${label ? `(${label}) ` : ''}${page ? `${page} — ` : ''}Zenith Social`
 }
+
+/** A hashtag a screen shows, and how: for its column's menu (Pin as a feed). */
+export type ShownTag = {tag: string; sort: 'top' | 'latest'; author?: string}
+/** Given by each layer of a column: where its screen says which hashtag it shows. */
+export const LayerTag = createContext<(t: ShownTag | undefined) => void>()
+/** The setter for this screen's column (call while the component is set up). */
+export function useShownTag(): ((t: ShownTag | undefined) => void) | undefined {
+  return useContext(LayerTag)
+}

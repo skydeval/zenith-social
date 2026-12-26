@@ -1499,6 +1499,7 @@ a.tag:hover { text-decoration: underline; }
 .menu-feed-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu-feed-glyph { width: 22px; height: 22px; border-radius: 6px; flex: none; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); }
 .menu-feed-glyph svg { width: 15px; height: 15px; }
+.menu-feed-tag { font-weight: 700; font-size: 14px; line-height: 1; }
 .menu-more { display: block; padding: 7px 8px; font-size: calc(0.875rem * var(--fs)); }
 .menu-trends a { display: block; padding: 5px 8px; border-radius: 8px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu-trends a:hover { color: var(--accent); text-decoration: none; }

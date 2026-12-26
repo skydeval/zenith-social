@@ -1,9 +1,11 @@
 import type {Client} from '@atproto/lex'
-import {type BskyPreferences, getPreferences} from '@bsky/sdk'
+import {type BskyPreferences, getPreferences, updatePreferences} from '@bsky/sdk'
 import {createRoot, createSignal} from 'solid-js'
 
 import {DEFAULT_LOGGED_OUT_PREFERENCES} from '#/state/queries/preferences/const'
 
+import {app} from '../lexicons'
+import {parseTagFeeds, type TagFeed, type TagOp, withTagFeeds} from '../lib/tag-feeds'
 import {DISCOVER_FEED, isGuest, needAccount} from './guest'
 
 /*
@@ -19,13 +21,17 @@ import {DISCOVER_FEED, isGuest, needAccount} from './guest'
 const state = createRoot(() => {
   const [prefs, setPrefs] = createSignal<BskyPreferences>()
   const [error, setError] = createSignal<string>()
-  return {prefs, setPrefs, error, setError}
+  /* Hashtags pinned as feeds; undefined until read (not the same as none). */
+  const [tagFeeds, setTagFeeds] = createSignal<TagFeed[]>()
+  return {prefs, setPrefs, error, setError, tagFeeds, setTagFeeds}
 })
 
 /** The account's preferences; undefined until they load. Reactive. */
 export const accountPrefs = state.prefs
 /** The last load or write failure, for the screen to show. Reactive. */
 export const accountPrefsError = state.error
+/** The account's hashtags pinned as feeds; undefined until read. Reactive. */
+export const tagFeeds = state.tagFeeds
 
 let client: Client | undefined
 let generation = 0
@@ -33,13 +39,40 @@ let chain: Promise<unknown> = Promise.resolve()
 let pending = 0
 
 async function read(c: Client, gen: number) {
-  const p = await c.call(getPreferences)
-  if (gen === generation) state.setPrefs(p)
+  const [p, raw] = await Promise.all([
+    c.call(getPreferences),
+    (c.call as unknown as (m: unknown, p: unknown) => Promise<{preferences?: unknown[]}>)(app.bsky.actor.getPreferences, {}).catch(() => undefined),
+  ])
+  if (gen === generation) {
+    state.setPrefs(p)
+    if (raw) state.setTagFeeds(parseTagFeeds(raw.preferences ?? []))
+  }
   return p
+}
+
+/**
+ * Change the pinned hashtags: shown at once, then the same change made to
+ * the list as saved on the account at that moment (a pin from another
+ * device stays). Refused until the list has been read.
+ */
+export function changeTagFeeds(op: TagOp): Promise<unknown> {
+  const now = state.tagFeeds()
+  if (!now || !client) return Promise.reject(new Error('Your pinned hashtags haven’t loaded yet'))
+  const gen = generation
+  state.setTagFeeds(op(now))
+  return changeAccountPrefs(
+    (p) => p,
+    (pds) =>
+      (updatePreferences as unknown as (c: Client, f: (raw: unknown[]) => unknown[]) => Promise<unknown>)(pds, (raw) => withTagFeeds(raw, op)).then((written) => {
+        if (gen === generation && Array.isArray(written)) state.setTagFeeds(parseTagFeeds(written))
+      }),
+  )
 }
 
 /** Load the preferences for this session's account. */
 export async function loadAccountPrefs(pdsClient: Client): Promise<BskyPreferences> {
+  /* Another account: nothing of the last one's stays shown, or gets written into this one. */
+  if (pdsClient !== client) state.setTagFeeds(undefined)
   client = pdsClient
   const gen = ++generation
   state.setError(undefined)
@@ -62,6 +95,7 @@ export function resetAccountPrefs() {
   client = undefined
   state.setPrefs(undefined)
   state.setError(undefined)
+  state.setTagFeeds(undefined)
 }
 
 /**
@@ -78,6 +112,7 @@ export function setGuestAccountPrefs(): BskyPreferences {
   } as unknown as BskyPreferences
   state.setPrefs(p)
   state.setError(undefined)
+  state.setTagFeeds(undefined)
   return p
 }
 
@@ -112,6 +147,12 @@ export function setAccountPrefsForTests(p: BskyPreferences | undefined, c?: Clie
   client = c
   state.setPrefs(p)
   state.setError(undefined)
+  state.setTagFeeds(undefined)
+}
+
+/** Tests only. */
+export function setTagFeedsForTests(list: TagFeed[] | undefined) {
+  state.setTagFeeds(list)
 }
 
 function message(e: unknown) {

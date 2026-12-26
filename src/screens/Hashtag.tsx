@@ -1,5 +1,5 @@
 import {useParams, useSearchParams} from '@solidjs/router'
-import {createEffect, createMemo, createUniqueId, For, Show} from 'solid-js'
+import {createEffect, createMemo, createUniqueId, For, onCleanup, Show} from 'solid-js'
 
 import {FeedList} from '../components/FeedList'
 import {Menu} from '../components/Menu'
@@ -7,7 +7,7 @@ import {tagDisplay, tagMenuItems} from '../components/tag-menu'
 import {searchPosts} from '../horizon/extras'
 import {useApp} from '../state/api-context'
 import {createFeed} from '../state/feed'
-import {setScreenTitle} from '../state/titles'
+import {setScreenTitle, useShownTag} from '../state/titles'
 
 /*
  * A hashtag: its Top and Latest posts, or one
@@ -23,8 +23,12 @@ export function Hashtag() {
   const sort = (): Sort => (search.sort === 'latest' ? 'latest' : 'top')
   const query = () => `#${tag()}${search.author ? ` from:${search.author}` : ''}`
   createEffect(() => {
-    setScreenTitle(`#${tag()}`)
+    setScreenTitle(tagDisplay(tag()))
   })
+  /* The column's menu offers to pin what's shown as a feed. */
+  const report = useShownTag()
+  createEffect(() => report?.({tag: tag(), sort: sort(), ...(search.author ? {author: search.author} : {})}))
+  onCleanup(() => report?.(undefined))
   const feed = createMemo(() => {
     const q = query()
     const s = sort()
@@ -40,12 +44,12 @@ export function Hashtag() {
     <section aria-labelledby={titleId}>
       <div class="screen-head">
         <h3 id={titleId}>
-          #{tag()}
+          {tagDisplay(tag())}
           <Show when={search.author}>
             <span class="muted"> from @{search.author}</span>
           </Show>
         </h3>
-        <Menu label={`${tagDisplay(tag())} options`} items={tagMenuItems(tag(), {onPage: true})} />
+        <Menu label={`${tagDisplay(tag())} options`} items={tagMenuItems(tag(), {onPage: true, sort: sort(), author: search.author})} />
       </div>
       <div class="feed-tabs" role="group" aria-label="Sort">
         <For each={tabs}>

@@ -51,7 +51,7 @@ import {FeedFeedbackContext, takesFeedback} from '../state/feed-feedback'
 import {generatorFeed, homeFeed, listFeed} from '../state/home'
 import {rawSavedFeeds, type ResolvedFeed, savedFeeds, writeSavedFeeds} from '../state/saved-feeds'
 import {moveSavedTo, stepSaved} from '../lib/settings-edits'
-import {showError} from '../state/interactions'
+import {showError, showMessage} from '../state/interactions'
 import type {SavedFeed} from '../types'
 import {ColumnBox, InColumnRoute, PostOpener, postUriFromHref} from '../state/open-post'
 import {composer, type Target} from '../state/reply'
@@ -61,7 +61,10 @@ import {setThreadPrefs, threadParams} from '../state/threads'
 import {settings} from '../state/settings'
 import {Avatar} from './Avatar'
 import {isGuest} from '../state/guest'
-import {LayerTitle, setTabPage} from '../state/titles'
+import {LayerTag, LayerTitle, setTabPage, type ShownTag} from '../state/titles'
+import {moveTagTo, stepTag, tagFeedPath, unpinTag} from '../lib/tag-feeds'
+import {changeTagFeeds, tagFeeds} from '../state/account-prefs'
+import {tagDisplay, tagPinItem} from './tag-menu'
 import {openContextMenu} from './ContextMenuHost'
 import {Menu, type MenuItem} from './Menu'
 import {PullToRefresh} from './PullToRefresh'
@@ -97,7 +100,11 @@ const Notifications = lazy(() => import('../screens/Notifications').then((m) => 
  * address shows (a thread, a profile, settings) has a column of its own.
  */
 
-export function contentOf(f: ResolvedFeed): BoxContent {
+/* A row of the menu's Feeds: a saved feed, or a hashtag pinned as a feed (`tag`, its address in `path`). */
+type MenuFeed = Omit<ResolvedFeed, 'type'> & {type: ResolvedFeed['type'] | 'tag'; tagId?: string; tag?: string}
+
+export function contentOf(f: ResolvedFeed | MenuFeed): BoxContent {
+  if (f.type === 'tag') return {kind: 'route', path: f.path}
   return f.type === 'timeline' ? {kind: 'following'} : {kind: f.type as 'feed' | 'list', uri: f.uri, name: f.name}
 }
 
@@ -105,8 +112,16 @@ export function MenuColumn() {
   const {api, bridge} = useApp()
   const feeds = savedFeeds(api)
   const [feedback, setFeedback] = createSignal(false)
-  /* Pinned first, then the rest you've saved, each in your order. */
-  const ordered = () => [...feeds().filter((f) => f.pinned), ...feeds().filter((f) => !f.pinned)]
+  /* Pinned first, then the hashtags pinned as feeds, then the rest you've saved, each in your order. */
+  const tagRows = (): MenuFeed[] =>
+    (tagFeeds() ?? []).map((t) => ({id: `tag:${t.id}`, tagId: t.id, tag: t.tag, type: 'tag', uri: tagFeedPath(t), path: tagFeedPath(t), pinned: true, name: tagDisplay(t.tag)}))
+  const ordered = (): MenuFeed[] => [...feeds().filter((f) => f.pinned), ...tagRows(), ...feeds().filter((f) => !f.pinned)]
+  const moveTag = (op: Parameters<typeof changeTagFeeds>[0], f: MenuFeed) => {
+    void changeTagFeeds(op).catch(() => showError('Couldn’t save the new order'))
+    const pos = (tagFeeds() ?? []).findIndex((t) => t.id === f.tagId)
+    announceDeck(`Moved ${f.name} to place ${pos + 1}`)
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`.menu-feed[data-reorder-id="${CSS.escape(f.id)}"]`)?.focus())
+  }
   /*
    * Trending, read again every three minutes and when you
    * come back to the tab, since topics come and go and an old one's feed
@@ -197,7 +212,7 @@ export function MenuColumn() {
           <p id="menu-feeds-tip" class="sr">
             {locked()
               ? 'Opens in the first empty column. You can also drag a feed onto a column.'
-              : 'Drag onto another feed to reorder, or press Alt with the up or down arrow. Dragging onto a column still opens it there.'}
+              : 'Drag onto another feed to reorder, or press Alt with the up or down arrow. Pinned hashtags move among themselves. Dragging onto a column still opens it there.'}
           </p>
           <ul class="menu-feeds" classList={{unlocked: !locked()}}>
             <For each={ordered()}>
@@ -220,6 +235,19 @@ export function MenuColumn() {
                               items: [
                                 {label: at() >= 0 ? `Show it in column ${at() + 2}` : 'Open in a column', onSelect: () => openInDeck(c())},
                                 {label: 'Close its column', hidden: at() < 0, onSelect: () => closeInDeck(at())},
+                                ...(f.type === 'tag'
+                                  ? [
+                                      'divider' as const,
+                                      {
+                                        label: `Unpin ${f.name}`,
+                                        onSelect: () =>
+                                          void changeTagFeeds(unpinTag(f.tag!)).then(
+                                            () => showMessage(`${f.name} unpinned`),
+                                            () => showError(`Couldn’t unpin ${f.name}`),
+                                          ),
+                                      },
+                                    ]
+                                  : []),
                               ],
                             }),
                           ),
@@ -229,7 +257,7 @@ export function MenuColumn() {
                       style={shiftOf(index())}
                       data-drag
                       data-reorder-id={locked() ? undefined : f.id}
-                      data-reorder-group={f.pinned ? 'pinned' : 'saved'}
+                      data-reorder-group={f.type === 'tag' ? 'tags' : f.pinned ? 'pinned' : 'saved'}
                       aria-describedby="menu-feeds-tip"
                       onPointerDown={(e) =>
                         startDrag(
@@ -238,7 +266,9 @@ export function MenuColumn() {
                             content: c(),
                             reorder: locked()
                               ? undefined
-                              : {id: f.id, drop: (target, after) => reorder(moveSavedTo(rawSavedFeeds(), f.id, target, after), f.id, f.name)},
+                              : f.type === 'tag'
+                                ? {id: f.id, drop: (target, after) => moveTag(moveTagTo(f.tagId!, target.replace(/^tag:/, ''), after), f)}
+                                : {id: f.id, drop: (target, after) => reorder(moveSavedTo(rawSavedFeeds(), f.id, target, after), f.id, f.name)},
                           },
                           f.name,
                         )
@@ -246,6 +276,7 @@ export function MenuColumn() {
                       onKeyDown={(e) => {
                         if (locked() || !e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
                         e.preventDefault()
+                        if (f.type === 'tag') return moveTag(stepTag(f.tagId!, e.key === 'ArrowUp' ? -1 : 1), f)
                         reorder(stepSaved(rawSavedFeeds(), f.id, e.key === 'ArrowUp' ? -1 : 1), f.id, f.name)
                       }}
                       onClick={() => {
@@ -253,18 +284,27 @@ export function MenuColumn() {
                         openInDeck(c())
                       }}
                     >
-                      <Show
-                        when={f.type !== 'timeline'}
-                        fallback={
-                          /* Following: the people you follow, drawn as its own feed picture. */
+                      <Switch fallback={<Avatar profile={{did: f.uri, handle: f.name, avatar: f.avatar}} size={22} />}>
+                        {/* Following: the people you follow, drawn as its own feed picture. */}
+                        <Match when={f.type === 'timeline'}>
                           <span class="menu-feed-glyph" aria-hidden="true">
                             <PeopleIcon />
                           </span>
-                        }
-                      >
-                        <Avatar profile={{did: f.uri, handle: f.name, avatar: f.avatar}} size={22} />
-                      </Show>
-                      <span class="menu-feed-name">{f.name}</span>
+                        </Match>
+                        {/* A hashtag pinned as a feed: its sign (the name says it too). */}
+                        <Match when={f.type === 'tag'}>
+                          <span class="menu-feed-glyph menu-feed-tag" aria-hidden="true">
+                            {f.tag!.startsWith('$') ? '$' : '#'}
+                          </span>
+                        </Match>
+                      </Switch>
+                      {/* A hashtag's sign is in its glyph; said once, with the name. */}
+                      <span class="menu-feed-name">
+                        <Show when={f.type === 'tag'} fallback={f.name}>
+                          <span class="sr">{f.tag!.startsWith('$') ? '$' : '#'}</span>
+                          {f.tag!.replace(/^\$/, '')}
+                        </Show>
+                      </span>
                       <Show when={at() >= 0}>
                         <span class="sr">, open</span>
                       </Show>
@@ -762,7 +802,7 @@ function pauseMediaIn(layer: HTMLElement) {
  * place (hidden, not removed), and a column that's moved gets its scroll
  * back. `enter`: it slides in when it opens.
  */
-function Layer(props: {index: () => number; under: boolean; /** Pulled down, it refreshes (a phone's pages). */ pull?: boolean; enter?: boolean; onTitle: (t: string | undefined) => void; children: JSX.Element}) {
+function Layer(props: {index: () => number; under: boolean; /** Pulled down, it refreshes (a phone's pages). */ pull?: boolean; enter?: boolean; onTitle: (t: string | undefined) => void; onTag?: (t: ShownTag | undefined) => void; children: JSX.Element}) {
   let el: HTMLDivElement | undefined
   let top = 0
   /* Hidden only once it has finished sliding under. */
@@ -819,9 +859,11 @@ function Layer(props: {index: () => number; under: boolean; /** Pulled down, it 
       <ScrollRoot.Provider value={() => el}>
         <LayerSettled.Provider value={settled}>
           <LayerTitle.Provider value={props.onTitle}>
-            <Show when={props.pull} fallback={props.children}>
-              <PullToRefresh layer={() => el}>{props.children}</PullToRefresh>
-            </Show>
+            <LayerTag.Provider value={props.onTag}>
+              <Show when={props.pull} fallback={props.children}>
+                <PullToRefresh layer={() => el}>{props.children}</PullToRefresh>
+              </Show>
+            </LayerTag.Provider>
           </LayerTitle.Provider>
         </LayerSettled.Provider>
       </ScrollRoot.Provider>
@@ -1010,6 +1052,14 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
   /* What each layer's screen calls itself ('base' for the column's own; stacked views by id). */
   const [titles, setTitles] = createSignal<Record<string, string | undefined>>({})
   const titleSetter = (key: string) => (t: string | undefined) => setTitles((all) => (all[key] === t ? all : {...all, [key]: t}))
+  /* The hashtag each layer's screen shows, if any, for Pin as a feed. */
+  const [tags, setTags] = createSignal<Record<string, ShownTag | undefined>>({})
+  const tagSetter = (key: string) => (t: ShownTag | undefined) => setTags((all) => ({...all, [key]: t}))
+  const shownTag = () => {
+    const s = stack()
+    const top = s[s.length - 1]
+    return tags()[top ? String(top.id) : 'base']
+  }
   const baseName = () => {
     if (props.slot.kind !== 'compose') return titles().base ?? nameOf(props.slot, props.pageTitle())
     const open = composer.composes().filter((e) => e.col === props.slot.id)
@@ -1056,6 +1106,8 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
   /* The column's options: in its right-click menu and its Options button alike. */
   const columnItems = (): MenuItem[] => [
     {label: `Back to ${below()}`, hidden: stack().length === 0, onSelect: back},
+    /* A hashtag (not one author's): pin it as a feed of your own. */
+    ...((t) => (t && !t.author ? [tagPinItem(t.tag, t.sort), 'divider' as const] : []))(shownTag()),
     {label: pinned() ? 'Unpin column' : 'Pin column', onSelect: () => togglePin()},
     {label: 'Move left', hidden: pinned() || props.index() === 0, onSelect: () => moveInDeck(props.index(), props.index() - 1)},
     {label: 'Move right', hidden: pinned(), onSelect: () => moveInDeck(props.index(), props.index() + 1)},
@@ -1290,7 +1342,7 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
         <PostOpener.Provider value={isPage ? undefined : openPost}>
           <ColumnRefresh.Provider value={setRefresher}>
           <ColumnAlso.Provider value={refreshAlso}>
-          <Layer index={props.index} under={shown() > 0} pull={props.phone} onTitle={titleSetter('base')}>
+          <Layer index={props.index} under={shown() > 0} pull={props.phone} onTitle={titleSetter('base')} onTag={tagSetter('base')}>
             <Switch>
               <Match when={isPage}>{props.page()}</Match>
               <Match when={props.slot.kind === 'following'}>
@@ -1352,7 +1404,7 @@ export function Column(props: {slot: Exclude<Slot, {kind: 'empty'}>; index: () =
           </ColumnRefresh.Provider>
           <For each={stack()}>
             {(v, i) => (
-              <Layer index={props.index} under={i() < shown() - 1} pull={props.phone} onTitle={titleSetter(String(v.id))}>
+              <Layer index={props.index} under={i() < shown() - 1} pull={props.phone} onTitle={titleSetter(String(v.id))} onTag={tagSetter(String(v.id))}>
                 <Switch>
                   <Match when={v.kind === 'post'}>
                     <PostView uri={(v as {uri: string}).uri} />
