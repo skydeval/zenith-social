@@ -5,7 +5,7 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.3.112–0.3.114] - 2026-12-26
+## [0.3.112–0.3.115] - 2026-12-26
 
 ### Fixed
 
@@ -13,6 +13,11 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   a post you'd already seen likes of, the row you'd read was folded into a
   new one at the top. Now a row keeps its place and everyone it showed,
   and new likes come in as a row of their own.
+- Some videos wouldn't play and showed a length of over 26 hours. They
+  play now, with their real length.
+- In search suggestions, muted accounts' pictures were blurred like
+  blocked ones. Only blocked accounts are blurred now; muted ones keep
+  their Muted tag.
 - In a thread, the line from the main post down to a reply was paler
   than the other thread lines.
 - In feeds, when a reply was hidden by a muted word, the post it answered
