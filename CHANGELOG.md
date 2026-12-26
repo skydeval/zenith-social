@@ -5,7 +5,7 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.3.112–0.3.118] - 2026-12-26
+## [0.3.112–0.3.119] - 2026-12-26
 
 ### Added
 
@@ -14,6 +14,10 @@ and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   newest few posts, instead of each post standing as its own
   notification. Tap the box to see every post alert, in a column of its
   own on the desktop.
+
+### Changed
+
+- Notifications' tabs stay at the top while you scroll the list.
 
 ### Fixed
 
