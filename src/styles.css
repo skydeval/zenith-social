@@ -1596,7 +1596,7 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 .local-replies { list-style: none; margin: 0; padding: 0; }
 .focus-anchor.chain > .post-focus { position: relative; border-bottom: 0; }
 .focus-anchor.chain > .post-focus > .post-grid { position: relative; }
-.focus-anchor.chain > .post-focus > .post-grid::before { content: ""; position: absolute; left: 19px; top: 52px; bottom: -20px; width: 2px; background: var(--line); pointer-events: none; }
+.focus-anchor.chain > .post-focus > .post-grid::before { content: ""; position: absolute; left: 19px; top: 52px; bottom: -20px; width: 2px; background: var(--thread-line); pointer-events: none; }
 .local-replies > li:not(:last-child) .post { position: relative; border-bottom: 0; }
 .local-replies > li:not(:last-child) .post::after { content: ""; position: absolute; left: 35px; top: 56px; bottom: -8px; width: 2px; background: var(--line); pointer-events: none; }
 .post-standin.sending { opacity: 0.7; }
