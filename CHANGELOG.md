@@ -5,10 +5,14 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.3.112] - 2026-12-26
+## [0.3.112–0.3.113] - 2026-12-26
 
 ### Fixed
 
+- Rows could still vanish from Notifications: when a new like came in on
+  a post you'd already seen likes of, the row you'd read was folded into a
+  new one at the top. Now a row keeps its place and everyone it showed,
+  and new likes come in as a row of their own.
 - In feeds, when a reply was hidden by a muted word, the post it answered
   stayed with its thread line running on into the next, unrelated post.
   The post it answered is now hidden along with it.
