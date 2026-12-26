@@ -91,16 +91,67 @@ export function loadedOAuthClient(): BrowserOAuthClient {
  * gives up after a while (the renewal then fails, and the lock is free).
  */
 const SIGN_IN_REQUEST_MS = 15_000
-function signInFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+function timed(init?: RequestInit): AbortSignal {
   const limit = AbortSignal.timeout(SIGN_IN_REQUEST_MS)
-  const signal = init?.signal ? AbortSignal.any([init.signal, limit]) : limit
-  return fetch(input, {...init, signal})
+  return init?.signal ? AbortSignal.any([init.signal, limit]) : limit
+}
+
+/*
+ * The sign-in helper (functions/oauth/relay.ts): Zenith Social signs its
+ * sign-in requests as a confidential client, with a key that lives only on
+ * the helper, so sessions last far longer than a browser app's two weeks.
+ * The requests that need that signature (starting a sign-in, getting and
+ * renewing tokens, signing out) are form posts carrying this client's id;
+ * they go through the helper, which adds the signature and passes them on.
+ * Everything else, posting and reading included, goes straight to the
+ * account's server. Only form posts are looked at (never uploads or JSON).
+ */
+async function viaHelper(input: RequestInfo | URL, init?: RequestInit): Promise<{url: string; body: string; headers: Headers} | undefined> {
+  if (isLoopback()) return undefined
+  const req = input instanceof Request ? input : undefined
+  const method = (init?.method ?? req?.method ?? 'GET').toUpperCase()
+  if (method !== 'POST') return undefined
+  const headers = new Headers(init?.headers ?? req?.headers)
+  if (!(headers.get('content-type') ?? '').startsWith('application/x-www-form-urlencoded')) return undefined
+  const body = req && init?.body === undefined ? await req.clone().text() : typeof init?.body === 'string' ? init.body : init?.body instanceof URLSearchParams ? init.body.toString() : undefined
+  if (body === undefined || new URLSearchParams(body).get('client_id') !== clientId()) return undefined
+  const url = req ? req.url : String(input)
+  return {url, body, headers}
+}
+
+async function signInFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const helped = await viaHelper(input, init)
+  if (helped) {
+    const headers = new Headers({'content-type': 'application/x-www-form-urlencoded', 'x-zenith-target': helped.url})
+    for (const h of ['dpop', 'accept']) {
+      const v = helped.headers.get(h)
+      if (v) headers.set(h, v)
+    }
+    return fetch('/oauth/relay', {method: 'POST', headers, body: helped.body, signal: timed(init ?? (input instanceof Request ? {signal: input.signal} : undefined))})
+  }
+  return fetch(input, {...init, signal: timed(init ?? (input instanceof Request ? {signal: input.signal} : undefined))})
+}
+
+/*
+ * The client document, as the library is given it. The site's own document
+ * says this client signs its requests (private_key_jwt, with the helper's
+ * public key); the browser library can't sign (it drops any key, rightly),
+ * and would refuse that document, so it gets a copy that says it doesn't
+ * (none): it sends only the client id, and the helper adds the signature.
+ * The account's server reads the real document and treats the sign-in as a
+ * signed one.
+ */
+async function libraryClientMetadata(): Promise<Record<string, unknown>> {
+  const res = await signInFetch(clientId(), {headers: {accept: 'application/json'}})
+  if (!res.ok) throw new Error('Couldn’t read Zenith Social’s sign-in document')
+  const doc = (await res.json()) as Record<string, unknown>
+  const {jwks_uri: _uri, jwks: _jwks, token_endpoint_auth_signing_alg: _alg, ...rest} = doc
+  return {...rest, token_endpoint_auth_method: 'none'}
 }
 
 async function getClient() {
   if (!client) {
-    client = await BrowserOAuthClient.load({
-      clientId: clientId(),
+    const options = {
       handleResolver: HANDLE_RESOLVER,
       fetch: signInFetch,
       onSessionDeleted: (sub: string, cause: unknown) => deletedListeners.forEach((l) => l(sub, cause)),
@@ -108,7 +159,10 @@ async function getClient() {
       onSessionUpdated: (sub: string) => {
         if (lostState.lost()?.did === sub) setLost(undefined)
       },
-    } as never)
+    }
+    client = isLoopback()
+      ? await BrowserOAuthClient.load({clientId: clientId(), ...options} as never)
+      : new BrowserOAuthClient({clientMetadata: await libraryClientMetadata(), ...options} as never)
   }
   return client
 }
