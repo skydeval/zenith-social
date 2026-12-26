@@ -1,6 +1,7 @@
 import {routeName} from '../lib/route-name'
 import {isHidden, postPath} from '../lib/paths'
 import {createRoot, createSignal} from 'solid-js'
+import {scrollBehavior} from '../lib/motion'
 
 import {
   type BoxContent,
@@ -43,7 +44,7 @@ const store = createRoot(() => {
   /** Which column should take focus and scroll into view next. */
   const [menuWidth, setMenuWidth] = createSignal(MENU.initial)
   const [closed, setClosed] = createSignal<string[]>([])
-  const [focusId, setFocusId] = createSignal<{id: string; sel?: string}>()
+  const [focusId, setFocusId] = createSignal<{id: string; sel?: string; stay?: boolean}>()
   return {slots, setSlots, announce, setAnnounce, focusId, setFocusId, menuWidth, setMenuWidth, closed, setClosed}
 })
 
@@ -327,11 +328,24 @@ export function placeInDeck(c: BoxContent, to: number) {
 export function closeInDeck(i: number, quiet = false) {
   const box = store.slots()[i]
   if (!box || box.kind === 'empty') return
+  /*
+   * The deck moves left by one column's step (the closed column's left edge
+   * to the one before it), so that column comes into view. Aimed at a place,
+   * not moved by an amount: closing near the end, the browser has already
+   * pulled the deck back some way by itself.
+   */
+  const col = document.querySelector<HTMLElement>(`[data-box-id="${box.id}"]`)
+  const deck = col?.closest<HTMLElement>('.deck')
+  const prev = deck ? [...deck.querySelectorAll<HTMLElement>(':scope > [data-box-id]')].filter((c) => c.getBoundingClientRect().left < col!.getBoundingClientRect().left).pop() : undefined
+  const from = deck?.scrollLeft ?? 0
+  const shift = col && prev && from > 0 ? col.getBoundingClientRect().left - prev.getBoundingClientRect().left : 0
   const next = closeBox(store.slots(), i)
   commit(next)
-  /* Focus goes to the column that moved into its place, else the one before it. */
-  const land = [next[i], next[i - 1]].find((s) => s && s.kind !== 'empty')
-  if (land) store.setFocusId({id: land.id})
+  if (shift) deck!.scrollTo({left: Math.max(0, from - shift), behavior: scrollBehavior()})
+  /* Focus goes to the column before it, which the deck moved to, else the one that moved into its place. */
+  const land = [next[i - 1], next[i]].find((s) => s && s.kind !== 'empty')
+  /* `stay`: the deck is already moving; focusing doesn't scroll it again. */
+  if (land) store.setFocusId({id: land.id, ...(shift ? {stay: true} : {})})
   if (!quiet) say(`Closed ${nameOf(box)}`)
 }
 

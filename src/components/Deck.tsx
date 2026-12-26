@@ -591,7 +591,7 @@ export function Columns(props: {page: () => JSX.Element}) {
       clearDeckFocus()
       const col = document.querySelector<HTMLElement>(`[data-box-id="${f.id}"]`)
       if (!col) return
-      col.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: scrollBehavior()})
+      if (!f.stay) col.scrollIntoView({block: 'nearest', inline: 'nearest', behavior: scrollBehavior()})
       const target = (f.sel && col.querySelector<HTMLElement>(`${f.sel}:not(:disabled)`)) || col.querySelector<HTMLElement>('.col-title')
       target?.focus({preventScroll: true})
     })

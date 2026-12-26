@@ -5,6 +5,13 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.123] - 2026-12-26
+
+### Changed
+
+- Closing a column moves the deck left by one column, so the column
+  before it comes into view instead of leaving the view where it was.
+
 ## [0.3.122] - 2026-12-26
 
 ### Fixed
