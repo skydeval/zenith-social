@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {alertPosters, boxPostAlerts, POST_ALERTS_ID} from './post-alerts'
+import {alertPosters, boxPostAlerts, POST_ALERTS_ID, splitPostAlerts} from './post-alerts'
 
 const post = (uri: string, t: string, did: string) => ({post: {uri, indexedAt: t}, actor: {did}})
 const row = (id: string, type: string, t: string, extra: object = {}) => ({id, type, isRead: true, indexedAt: t, ...extra})
@@ -24,5 +24,22 @@ describe('post alerts in one box', () => {
   it('leaves a list without post alerts as it is', () => {
     const list = [row('like1', 'like', '2026-12-26T10:00:00Z')]
     expect(boxPostAlerts(list)).toBe(list)
+  })
+})
+
+describe('post alerts one by one', () => {
+  const item = (uri: string, did: string, at: string) => ({post: {uri, indexedAt: at}, actor: {did}})
+  it('splits a group into a row per post, each with its own key and time', () => {
+    const group = {id: 'g1', type: 'subscribedPost', isRead: false, indexedAt: '2026-12-26T10:00:00Z', items: [item('at://a/1', 'a', '2026-12-26T10:00:00Z'), item('at://b/2', 'b', '2026-12-26T09:00:00Z')]}
+    const like = {id: 'l1', type: 'like', isRead: true, indexedAt: '2026-12-26T08:00:00Z'}
+    const out = splitPostAlerts([group, like])
+    expect(out.map((n) => n.id)).toEqual(['g1|at://a/1', 'g1|at://b/2', 'l1'])
+    expect(out[1]!.indexedAt).toBe('2026-12-26T09:00:00Z')
+    expect((out[1] as typeof group).items).toHaveLength(1)
+    expect(out[1]!.isRead).toBe(false)
+  })
+  it('leaves a one-post group as it is', () => {
+    const group = {id: 'g1', type: 'subscribedPost', isRead: true, indexedAt: '2026-12-26T10:00:00Z', items: [item('at://a/1', 'a', '2026-12-26T10:00:00Z')]}
+    expect(splitPostAlerts([group])[0]).toBe(group)
   })
 })

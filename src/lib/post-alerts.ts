@@ -43,3 +43,17 @@ export function alertPosters<A extends {did: string}>(items: {actor: A}[]): A[] 
   const seen = new Set<string>()
   return items.flatMap((it) => (seen.has(it.actor.did) ? [] : (seen.add(it.actor.did), [it.actor])))
 }
+
+/*
+ * Post alerts on their own page: one row per post. The list groups every
+ * alert from two days into one notification, and as one row they'd all be
+ * built at once (dozens of posts, videos and all), each page read adding
+ * another such row while the end of the list stays where it was.
+ */
+export function splitPostAlerts<T extends Row>(list: T[]): T[] {
+  return list.flatMap((n) =>
+    n.type === 'subscribedPost' && n.items && n.items.length > 1
+      ? n.items.map((it) => ({...n, id: `${n.id}|${it.post.uri}`, indexedAt: it.post.indexedAt ?? n.indexedAt, items: [it]}) as T)
+      : [n],
+  )
+}

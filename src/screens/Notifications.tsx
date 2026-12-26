@@ -23,7 +23,7 @@ import {pollRowText} from '../horizon/poll-notifications'
 import {displayName, postPath, profilePath} from '../lib/paths'
 import {umbraeWalled} from '../lib/moderation'
 import {shareList} from '../lib/keep-same'
-import {alertPosters, boxPostAlerts} from '../lib/post-alerts'
+import {alertPosters, boxPostAlerts, splitPostAlerts} from '../lib/post-alerts'
 import {addPage, AT_TOP_PX, countNew, keepAll, onlyNew, seenMark} from '../lib/notif-new'
 import {ago, fullDate, now} from '../lib/time'
 import {useApp} from '../state/api-context'
@@ -525,8 +525,8 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
    * anything more is read.
    */
   const [built, setBuilt] = createSignal(BUILD_STEP)
-  /* In All, post alerts go into one box (Post alerts lists them one by one). */
-  const shownItems = createMemo(() => (filter() === 'all' ? boxPostAlerts(items()) : items()))
+  /* In All, post alerts go into one box; elsewhere each alerted post is a row of its own. */
+  const shownItems = createMemo(() => (filter() === 'all' ? boxPostAlerts(items()) : splitPostAlerts(items())))
   const builtItems = createMemo(() => shownItems().slice(0, built()))
   /* Rows put in above the built ones push them down: the window grows by as many, so none goes from under you. */
   const setItemsAbove = (next: NotificationView[]) => {
