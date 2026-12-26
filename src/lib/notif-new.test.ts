@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {countNew, keepGroupKeys, mergeFresh, newestTime, seenMark} from './notif-new'
+import {addPage, countNew, keepAll, mergeFresh, onlyNew, newestTime, seenMark} from './notif-new'
 
 const at = (iso: string) => ({indexedAt: iso})
 
@@ -49,16 +49,37 @@ describe('new notifications', () => {
   })
 })
 
-describe('keepGroupKeys', () => {
-  const g = (id: string, type: string, post: string, dids: string[], t = '2026-11-23T10:00:00Z') => ({id, type, indexedAt: t, post: {uri: post}, actors: dids.map((did) => ({did}))})
-  it('keeps a grown group’s key, so its row updates in place', () => {
-    const shown = [g('like-a', 'like', 'at://p/1', ['ann']), g('like-b', 'like', 'at://p/2', ['bo'])]
-    const fresh = [g('like-c', 'like', 'at://p/1', ['cat', 'ann'], '2026-11-23T11:00:00Z'), g('like-b', 'like', 'at://p/2', ['bo'])]
-    expect(keepGroupKeys(fresh, shown).map((n) => n.id)).toEqual(['like-a', 'like-b'])
+describe('onlyNew: no shown row is taken away', () => {
+  const g = (id: string, type: string, post: string, dids: string[], t = '2026-11-23T10:00:00Z') => ({id, type, indexedAt: t, post: {uri: post}, actors: dids.map((did) => ({did})), actorDids: dids, count: dids.length})
+  it('a new like on a post you saw likes of comes in as its own row; the shown row stays where it was', () => {
+    const shown = [g('like-b', 'like', 'at://p/2', ['bo'], '2026-11-23T10:30:00Z'), g('like-a', 'like', 'at://p/1', ['ann', 'dee'])]
+    const fresh = [g('like-c', 'like', 'at://p/1', ['cat', 'ann', 'dee'], '2026-11-23T11:00:00Z'), g('like-b', 'like', 'at://p/2', ['bo'], '2026-11-23T10:30:00Z')]
+    const cut = onlyNew(fresh, shown)
+    expect(cut.map((n) => [n.id, n.actorDids, n.count])).toEqual([['like-c', ['cat'], 1], ['like-b', ['bo'], 1]])
+    const {list} = keepAll(cut, shown)
+    expect(list.map((n) => n.id)).toEqual(['like-c', 'like-b', 'like-a'])
+    expect(list.find((n) => n.id === 'like-a')!.actorDids).toEqual(['ann', 'dee'])
   })
-  it('leaves a new group, or another post’s, under its own key', () => {
+  it('drops a regrouped row holding only people shown already', () => {
+    const shown = [g('like-a', 'like', 'at://p/1', ['ann']), g('like-x', 'like', 'at://p/1', ['bo'], '2026-11-22T10:00:00Z')]
+    const fresh = [g('like-y', 'like', 'at://p/1', ['ann', 'bo'])]
+    expect(onlyNew(fresh, shown)).toEqual([])
+  })
+  it('the same row read again updates in place', () => {
     const shown = [g('like-a', 'like', 'at://p/1', ['ann'])]
-    const fresh = [g('like-c', 'like', 'at://p/9', ['ann']), g('rp-d', 'repost', 'at://p/1', ['ann'])]
-    expect(keepGroupKeys(fresh, shown).map((n) => n.id)).toEqual(['like-c', 'rp-d'])
+    const fresh = [g('like-a', 'like', 'at://p/1', ['ann', 'eve'])]
+    expect(onlyNew(fresh, shown)[0]!.actorDids).toEqual(['ann', 'eve'])
+  })
+  it('leaves another post, another kind and replies alone', () => {
+    const shown = [g('like-a', 'like', 'at://p/1', ['ann'])]
+    const reply = {id: 'r', type: 'reply', indexedAt: '2026-11-23T10:00:00Z', post: {uri: 'at://p/1'}, actor: {did: 'ann'}}
+    const fresh = [g('like-c', 'like', 'at://p/9', ['ann']), g('rp-d', 'repost', 'at://p/1', ['ann']), reply]
+    expect(onlyNew(fresh as never[], shown as never[]).map((n: {id: string}) => n.id)).toEqual(['like-c', 'rp-d', 'r'])
+  })
+  it('a later page adds its rows without folding shown ones', () => {
+    const shown = [g('like-a', 'like', 'at://p/1', ['ann'], '2026-11-23T10:00:00Z')]
+    const more = [g('like-z', 'like', 'at://p/1', ['ann', 'old'], '2026-11-20T10:00:00Z')]
+    const list = addPage(shown, more)
+    expect(list.map((n) => [n.id, n.actorDids])).toEqual([['like-a', ['ann']], ['like-z', ['old']]])
   })
 })

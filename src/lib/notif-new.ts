@@ -52,33 +52,72 @@ export function mergeFresh<T extends Item>(fresh: T[], shown: T[]): {list: T[]; 
   return {list: [...fresh, ...rest], replaced: false}
 }
 
-type Grouped = Item & {type: string; post?: {uri: string}; posts?: {uri: string}[]; actors?: {did: string}[]; actor?: {did: string}}
-const subjectOf = (n: Grouped) => n.post?.uri ?? n.posts?.[0]?.uri ?? ''
-const actorsOf = (n: Grouped) => (n.actors ?? (n.actor ? [n.actor] : [])).map((a) => a.did)
+type Grouped = Item & {type?: string; post?: {uri: string}; posts?: {uri: string}[]; actors?: {did: string}[]; actor?: {did: string}}
+const subjectOf = (item: Item) => {
+  const n = item as Grouped
+  return n.post?.uri ?? n.posts?.[0]?.uri ?? ''
+}
+
+type Members = Grouped & {actorDids?: string[]; count?: number}
+/* A group's people (likes, reposts, follows); none for a one-person row such as a reply. */
+const memberDids = (item: Item) => {
+  const m = item as Members
+  return m.actorDids ?? (m.actors ?? []).map((a) => a.did)
+}
 
 /*
- * A group's key is its newest notification, so a group that gains a like
- * or a follow comes back under a new key. Matched to the shown group it
- * grew from (same kind, same post, someone in common), it keeps the shown
- * key: the row updates in place instead of being torn down and rebuilt.
+ * A row once shown keeps what it showed and stays where it is. A fresh
+ * group (likes or reposts of one post, follows) is cut to the people no
+ * other shown row of its kind and post already holds, so a new like on a
+ * post you saw likes of comes in as a row of its own on top instead of
+ * pulling the shown row up and folding it in. A group with no one left
+ * isn't added. The same row read again (same key) is the same row, and
+ * updates in place.
  */
-export function keepGroupKeys<T extends Grouped>(fresh: T[], shown: T[]): T[] {
-  const freshIds = new Set(fresh.map((n) => n.id))
-  const free = shown.filter((s) => !freshIds.has(s.id) && actorsOf(s).length)
-  return fresh.map((n) => {
-    if (!n.actors?.length || free.length === 0 || shown.some((s) => s.id === n.id)) return n
-    const who = new Set(actorsOf(n))
-    const at = free.findIndex((s) => s.type === n.type && subjectOf(s) === subjectOf(n) && actorsOf(s).some((d) => who.has(d)))
-    if (at < 0) return n
-    const [was] = free.splice(at, 1)
-    return {...n, id: was!.id}
-  })
+export function onlyNew<T extends Item>(fresh: T[], shown: T[]): T[] {
+  const held = new Map<string, Set<string>>()
+  const ids = new Set(shown.map((s) => s.id))
+  for (const s of shown) {
+    const dids = memberDids(s)
+    if (!dids.length) continue
+    const k = `${(s as Grouped).type} ${subjectOf(s)}`
+    const set = held.get(k) ?? new Set<string>()
+    for (const d of dids) set.add(d)
+    held.set(k, set)
+  }
+  const out: T[] = []
+  for (const n of fresh) {
+    const dids = memberDids(n)
+    const k = `${(n as Grouped).type} ${subjectOf(n)}`
+    const set = held.get(k)
+    if (!dids.length || !set) {
+      out.push(n)
+      continue
+    }
+    /* Read again under its own key: the shown row itself, minus people other shown rows hold. */
+    const own = ids.has(n.id) ? new Set(memberDids(shown.find((s) => s.id === n.id)!)) : new Set<string>()
+    const keep = dids.filter((d) => !set.has(d) || own.has(d))
+    if (keep.length === dids.length) {
+      out.push(n)
+      continue
+    }
+    if (!keep.length) continue
+    const m = n as Members
+    const left = new Set(keep)
+    out.push({
+      ...n,
+      ...(m.actorDids ? {actorDids: keep} : {}),
+      ...(m.actors ? {actors: m.actors.filter((a) => left.has(a.did))} : {}),
+      ...(typeof m.count === 'number' ? {count: Math.max(keep.length, m.count - (dids.length - keep.length))} : {}),
+    } as T)
+  }
+  return out
 }
 
 /*
  * A fresh first page put together with the shown list, taking nothing away:
- * the fresh rows (a grown group already carries its shown key, from
- * `keepGroupKeys`), and every shown row that isn't among them, all in time
+ * the fresh rows (cut to what isn't shown already, by `onlyNew`), and
+ * every shown row that isn't among them, all in time
  * order. A row once shown stays until the list is left for good, whatever a
  * later read leaves out. `replaced`: the fresh page is wholly newer than
  * everything shown, so there may be a gap below it, and paging goes on from
@@ -112,5 +151,5 @@ export function inOrder<T extends Timed>(list: T[]): T[] {
 /* A later page put in with the shown list: rows already shown (by key) are skipped, the rest go in by time. */
 export function addPage<T extends Item>(shown: T[], more: T[]): T[] {
   const ids = new Set(shown.map((n) => n.id))
-  return inOrder([...shown, ...more.filter((n) => !ids.has(n.id))])
+  return inOrder([...shown, ...onlyNew(more, shown).filter((n) => !ids.has(n.id))])
 }

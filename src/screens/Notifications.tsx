@@ -23,7 +23,7 @@ import {pollRowText} from '../horizon/poll-notifications'
 import {displayName, postPath, profilePath} from '../lib/paths'
 import {umbraeWalled} from '../lib/moderation'
 import {shareList} from '../lib/keep-same'
-import {addPage, AT_TOP_PX, countNew, keepAll, keepGroupKeys, seenMark} from '../lib/notif-new'
+import {addPage, AT_TOP_PX, countNew, keepAll, onlyNew, seenMark} from '../lib/notif-new'
 import {ago, fullDate, now} from '../lib/time'
 import {useApp} from '../state/api-context'
 import {openInDeck} from '../state/deck'
@@ -442,7 +442,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
   const [fresh, setFresh] = createSignal<NotificationsPage>()
   const pending = () => {
     const f = fresh()
-    return f ? countNew(f.notifications, items()) : 0
+    return f ? countNew(onlyNew(f.notifications, items()), items()) : 0
   }
   const showNewStyle = () => {
     const c = showNewColour()
@@ -537,7 +537,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
               return
             }
             /* A view already shown: what's new goes into what it showed, nothing taken away, so coming back to it finds it current. */
-            const merged = keepAll(keepGroupKeys(page.notifications, now.notifications), now.notifications)
+            const merged = keepAll(onlyNew(page.notifications, now.notifications), now.notifications)
             firstPages.set(key, {...now, notifications: merged.list, ...(merged.replaced ? {cursor: page.cursor, done: !page.cursor} : {})})
             if (m === 'public' && f.key === 'all') writeKept(bridge.clients.did, merged.list, merged.replaced ? page.cursor : now.cursor)
           },
@@ -570,7 +570,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
       if (first) {
         /* A first page over what was shown: added to it, nothing taken away; what's unchanged stays as it is. */
         const shown = items()
-        const fresh = keepGroupKeys(page.notifications, shown)
+        const fresh = onlyNew(page.notifications, shown)
         const merged = keepAll(fresh, shown)
         /* Asked about: the kept rows near the top, not every row held, which would be a burst of lookups on each switch. */
         const freshIds = new Set(fresh.map((f) => f.id))
@@ -643,7 +643,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
     generation++
     setFresh(undefined)
     const shown = items()
-    const incoming = keepGroupKeys(page.notifications, shown)
+    const incoming = onlyNew(page.notifications, shown)
     const merged = keepAll(incoming, shown)
     const had = new Set(shown.map((n) => n.id))
     for (const n of incoming) if (!had.has(n.id) && shown.length) arrived.add(n.id)
@@ -665,7 +665,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
     const gen = generation
     try {
       const page = await fetchNotificationsPage(bridge, mode(), undefined, filter())
-      if (gen !== generation || !countNew(page.notifications, items())) return
+      if (gen !== generation || !countNew(onlyNew(page.notifications, items()), items())) return
       if (live() && scroll.top() < AT_TOP_PX) apply(page)
       else {
         setFresh(page)
