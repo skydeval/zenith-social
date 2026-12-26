@@ -50,6 +50,8 @@ export type MediaApi = {
 
 /* How long the bar stays up after the last touch. */
 const TOUCH_BAR_MS = 500
+/* How long the volume slider, opened by a touch, waits to be used. */
+const VOL_WAIT_MS = 4000
 
 export const copyText = (text: string) =>
   void navigator.clipboard?.writeText(text).then(
@@ -104,15 +106,26 @@ export function MediaControls(props: {
   const lifted = (e: PointerEvent) => {
     if (!fingers.delete(e.pointerId) || fingers.size) return
     clearTimeout(sleep)
-    sleep = setTimeout(() => {
-      setAwake(false)
-      setVolOpen(false)
-    }, TOUCH_BAR_MS)
+    sleep = setTimeout(goDown, TOUCH_BAR_MS)
   }
+  /* The volume slider open and not yet used keeps the bar up a while longer, so there's time to reach it. */
+  const goDown = () => {
+    if (volOpen() && !volWait) {
+      volWait = true
+      sleep = setTimeout(goDown, VOL_WAIT_MS)
+      return
+    }
+    volWait = false
+    setAwake(false)
+    setVolOpen(false)
+  }
+  let volWait = false
+  let speakerTouched = false
   const touched = (e: PointerEvent) => {
     if (e.pointerType === 'mouse') return
     fingers.add(e.pointerId)
     clearTimeout(sleep)
+    volWait = false
     setAwake(true)
   }
   window.addEventListener('pointerup', lifted)
@@ -246,8 +259,16 @@ export function MediaControls(props: {
             class="mc-btn"
             aria-label={props.api.muted() ? 'Unmute' : 'Mute'}
             aria-pressed={props.api.muted()}
-            onPointerDown={(e) => e.pointerType !== 'mouse' && setVolOpen(true)}
-            onClick={() => props.api.setMuted(!props.api.muted())}
+            onPointerDown={(e) => (speakerTouched = e.pointerType !== 'mouse')}
+            onClick={() => {
+              /* A touch opens the slider (unmuting a muted video); once it's open, the speaker mutes and unmutes. */
+              const touch = speakerTouched
+              speakerTouched = false
+              if (touch && !volOpen()) {
+                setVolOpen(true)
+                if (props.api.muted()) props.api.setMuted(false)
+              } else props.api.setMuted(!props.api.muted())
+            }}
           >
             <Show when={props.api.muted()} fallback={<SoundGlyph />}>
               <MutedGlyph />

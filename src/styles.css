@@ -1847,12 +1847,12 @@ html.dragging, html.dragging * { cursor: grabbing !important; user-select: none;
 }
 /*
  * Kept up by keyboard focus only: a click or a drag leaves focus behind, and the bar would stay long after the pointer's gone.
- * Touch (MediaControls): `awake` from a touch until half a second after the last; a tap's leftover hover doesn't count.
+ * Paused, it stays up. Touch (MediaControls): `awake` from a touch until half a second after the last; a tap's leftover hover doesn't count.
  * Down, it can't be pressed: a tap where it was only brings it up.
  */
 .mc-bar { pointer-events: none; }
-@media (hover: hover) { .mc:hover .mc-bar, .mc.paused .mc-bar { opacity: 1; transform: none; pointer-events: auto; } }
-.mc:has(:focus-visible) .mc-bar, .mc.awake .mc-bar { opacity: 1; transform: none; pointer-events: auto; }
+@media (hover: hover) { .mc:hover .mc-bar { opacity: 1; transform: none; pointer-events: auto; } }
+.mc.paused .mc-bar, .mc:has(:focus-visible) .mc-bar, .mc.awake .mc-bar { opacity: 1; transform: none; pointer-events: auto; }
 /* A narrow player shows the time played without the length, so every button fits. */
 .mc { container: mc / inline-size; }
 @container mc (max-width: 340px) { .mc-dur { display: none; } }
