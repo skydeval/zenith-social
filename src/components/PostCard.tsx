@@ -14,6 +14,7 @@ import {displayName, isHidden, isKryphocron, postPath, profilePath} from '../lib
 import {ago, count, fullDate, now} from '../lib/time'
 import {fitActions, type Tucked} from '../lib/fit-actions'
 import {useApp} from '../state/api-context'
+import {filledIn} from '../state/missing-profiles'
 import {ViewCount} from './ViewCount'
 import {isOn, showError, showMessage, shownCount, toggle} from '../state/interactions'
 import {unblockable, unblockAccount} from '../state/undo-block'
@@ -142,6 +143,8 @@ export function PostCard(rawProps: {
   /* This copy joins the shared newest copy of the post, so every column shows the same counts. */
   createEffect(() => notePost(props.post))
   const variant = () => props.variant ?? 'feed'
+  /* In a thread, an author Thread Lens left without a picture or name gets them from the signed-out profile. */
+  const shownAuthor = () => (inThread() || variant() === 'focus' ? filledIn(props.post.author) : props.post.author)
   /* Look-only means shown by Reveal (moderation), across a block: the block covers nothing here. */
   const mod = createMemo(() => moderatePostView(props.post, variant() === 'focus' ? 'view' : 'list', {acrossBlock: !!props.lookOnly}))
   /* Why replying or quoting is off: a look-only post's reason first. */
@@ -398,13 +401,13 @@ export function PostCard(rawProps: {
         </Show>
         <div class="post-grid">
           <A class="post-avatar" href={profilePath(props.post.author.handle)} tabIndex={-1} aria-hidden="true">
-            <Avatar profile={props.post.author} size={variant() === 'focus' ? 48 : 40} image={fronterAvatar(props.post.author.did, fronters())} />
+            <Avatar profile={shownAuthor()} size={variant() === 'focus' ? 48 : 40} image={fronterAvatar(props.post.author.did, fronters())} />
           </A>
           <div class="post-body">
             <div class="post-meta">
               <HoverCard actor={props.post.author.did}>
                 <A class="post-name" id={nameId()} href={profilePath(props.post.author.handle)}>
-                  <Show when={fronters()} fallback={displayName(props.post.author)}>
+                  <Show when={fronters()} fallback={displayName(shownAuthor())}>
                     {(f) => (
                       <>
                         <FronterNames fronters={f()} />

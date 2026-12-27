@@ -87,3 +87,21 @@ export function recovered<P extends {did: string; handle: string}>(p: P): P {
     avatar: (p as {avatar?: string}).avatar || got.avatar,
   }
 }
+
+/*
+ * A post Thread Lens filled in for an account that blocks you (or you
+ * block) comes with only a handle: no picture or name. Those come from the
+ * signed-out profile too, where blocks don't apply. Asked only for an
+ * author with neither, once a visit; one with neither of its own just
+ * stays as it is.
+ */
+export function filledIn<P extends {did: string; displayName?: string; avatar?: string}>(p: P): P {
+  if (p.avatar || p.displayName || !p.did) return p
+  if (!asked.has(p.did)) {
+    asked.add(p.did)
+    void recover(p.did)
+  }
+  const got = store.found().get(p.did)
+  if (!got || (!got.avatar && !got.displayName)) return p
+  return {...p, displayName: got.displayName, avatar: got.avatar}
+}
