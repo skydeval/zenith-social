@@ -732,6 +732,7 @@ function OneConversation(props: {convoId: string; inColumn: boolean; onLeave?: (
           {(c) => (
             <Menu
               label="Conversation options"
+              floating
               items={[
                 {label: 'Group members and name', hidden: !isGroup(c()), onSelect: () => setGroupOpen(true)},
                 {

@@ -39,6 +39,7 @@ export function ShareMenu(props: {post: PostView}) {
         label="Share"
         items={share.items()}
         class="share-menu"
+        floating
         button={
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 4v11M7 9l5-5 5 5M5 14v5h14v-5" />

@@ -164,7 +164,7 @@ export function StarterPack() {
                       {following() ? 'Following…' : 'Follow all'}
                     </button>
                   </Show>
-                  <Menu label="Open Starter Pack menu" items={menu()} class="post-menu" />
+                  <Menu label="Open Starter Pack menu" floating items={menu()} class="post-menu" />
                 </div>
               </div>
               <Show when={sp().record.description || (sp().joinedAllTimeCount ?? 0) >= 25}>

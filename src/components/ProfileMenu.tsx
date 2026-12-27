@@ -228,7 +228,7 @@ export function ProfileMenu(props: {profile: ProfileDetailed; onChanged: () => v
 
   return (
     <>
-      <Menu label="More options" items={items()} />
+      <Menu label="More options" items={items()} floating />
       <Dialog
         open={confirmBlock()}
         onClose={() => setConfirmBlock(false)}

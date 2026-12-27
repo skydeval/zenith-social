@@ -362,7 +362,7 @@ export function PostMenu(props: {post: PostView; onEdit?: () => void; feedContex
 
   return (
     <>
-      <Menu label="Open post options menu" items={items()} class="post-menu" contextOf={(el) => el.closest('.post')} />
+      <Menu label="Open post options menu" items={items()} class="post-menu" floating contextOf={(el) => el.closest('.post')} />
       <Show when={confirm()}>
         {(w) => (
           <Dialog open onClose={() => setConfirm(undefined)} title={TEXT[w()].title} description={TEXT[w()].body}>

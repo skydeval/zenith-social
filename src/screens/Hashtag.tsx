@@ -49,7 +49,7 @@ export function Hashtag() {
             <span class="muted"> from @{search.author}</span>
           </Show>
         </h3>
-        <Menu label={`${tagDisplay(tag())} options`} items={tagMenuItems(tag(), {onPage: true, sort: sort(), author: search.author})} />
+        <Menu label={`${tagDisplay(tag())} options`} floating items={tagMenuItems(tag(), {onPage: true, sort: sort(), author: search.author})} />
       </div>
       <div class="feed-tabs" role="group" aria-label="Sort">
         <For each={tabs}>
