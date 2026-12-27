@@ -5,6 +5,14 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.127] - 2026-12-27
+
+### Fixed
+
+- A post's ⋯ menu, and the other menus inside a column, open over the
+  page instead of inside the column, so a long menu no longer gives the
+  column (or itself) a scroll bar.
+
 ## [0.3.126] - 2026-12-27
 
 ### Fixed
