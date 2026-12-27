@@ -5,6 +5,16 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.125] - 2026-12-27
+
+### Fixed
+
+- Post alerts in All stay together in one box for five minutes again;
+  likes and replies coming in between no longer split them into a box
+  per post.
+- A name written right to left no longer scrambles the rest of its
+  notification line.
+
 ## [0.3.124] - 2026-12-26
 
 ### Added
