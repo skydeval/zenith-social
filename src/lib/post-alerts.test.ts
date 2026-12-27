@@ -30,12 +30,12 @@ describe('post alert boxes', () => {
     expect(ids(out)).toEqual([`${POST_ALERTS_ID}:p3`, `${POST_ALERTS_ID}:p1`])
     expect(out[1]!.items.map((i) => i.post.uri)).toEqual(['p2', 'p1'])
   })
-  it('starts a new box once another notification came in after it', () => {
+  it("doesn't split a box when another notification comes in between", () => {
     const list = [
       row('s1', 'subscribedPost', '2026-12-26T09:02:00Z', {items: [post('p2', '2026-12-26T09:02:00Z', 'a'), post('p1', '2026-12-26T09:00:00Z', 'b')]}),
     ]
     const withLike = [row('like1', 'like', '2026-12-26T09:01:00Z'), ...list].sort((x, y) => y.indexedAt.localeCompare(x.indexedAt))
-    expect(ids(boxPostAlerts(withLike))).toEqual([`${POST_ALERTS_ID}:p2`, 'like1', `${POST_ALERTS_ID}:p1`])
+    expect(ids(boxPostAlerts(withLike))).toEqual([`${POST_ALERTS_ID}:p1`, 'like1'])
   })
   it('keeps a box under the same key as posts join it', () => {
     const before = boxPostAlerts([row('s1', 'subscribedPost', '2026-12-26T09:00:00Z', {items: [post('p1', '2026-12-26T09:00:00Z', 'a')]})])
