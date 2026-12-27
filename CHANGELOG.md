@@ -5,6 +5,15 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.129] - 2026-12-27
+
+### Fixed
+
+- Post alerts in All go into one box again: every new post from the last
+  two days sits in a single box at the place of the newest, instead of a
+  new box every few minutes with the same people in several. A box with
+  one post says "New post".
+
 ## [0.3.128] - 2026-12-27
 
 ### Changed
