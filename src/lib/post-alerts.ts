@@ -1,16 +1,14 @@
 /*
- * Post alerts in All: new posts from accounts you get alerts for go into
- * boxes, instead of each standing as its own notification. A box takes in
- * posts for five minutes from its first; the next post after that starts a
- * new box, and the old box stays as it was. Other notifications coming in
- * between don't split a box (in a busy list that left every alert alone).
- * Each box sits where its newest post would, holds each post once (newest
- * first), and is unread while any of them is.
+ * Post alerts in All, boxed the way Bluesky boxes them: every new post from
+ * accounts you get alerts for, from two days back from the newest, goes into
+ * one box, whoever posted it and whatever came in between. The box sits where
+ * its newest post would, holds each post once (newest first), and is unread
+ * while any of them is. A post older than that starts the next box down.
  */
 
 export const POST_ALERTS_ID = 'post-alerts'
-/* How long a box takes in new posts, from its first. */
-export const BOX_SPAN_MS = 5 * 60_000
+/* How far back a box reaches, from its newest post. */
+export const BOX_SPAN_MS = 48 * 60 * 60_000
 
 type AlertItem = {post: {uri: string; indexedAt?: string}; actor: {did: string}}
 type Row = {id: string; type: string; isRead: boolean; indexedAt: string; items?: AlertItem[]}
@@ -36,33 +34,27 @@ export function boxPostAlerts<T extends Row>(list: T[]): T[] {
     }
   })
   entries.sort((a, b) => b.t - a.t || a.i - b.i)
-  /* From the oldest up: a post joins the open box while it's under five minutes old. */
-  type Box = {start: number; newest: number; items: AlertItem[]; read: boolean; base: T; i: number}
-  const out: {x: T | Box; t: number; i: number}[] = []
+  /* From the newest down: a post joins the open box while it's within two days of the box's newest. */
+  type Box = {newest: number; items: AlertItem[]; read: boolean; base: T}
+  const out: (T | Box)[] = []
   let open: Box | undefined
-  for (let k = entries.length - 1; k >= 0; k--) {
-    const e = entries[k]!
+  for (const e of entries) {
     if ('row' in e) {
-      out.push({x: e.row, t: e.t, i: e.i})
+      out.push(e.row)
       continue
     }
-    if (open && e.t - open.start <= BOX_SPAN_MS) {
-      open.items.unshift(e.post)
-      open.newest = Math.max(open.newest, e.t)
+    if (open && open.newest - e.t < BOX_SPAN_MS) {
+      open.items.push(e.post)
       if (!e.read) open.read = false
       continue
     }
-    open = {start: e.t, newest: e.t, items: [e.post], read: e.read, base: e.base, i: e.i}
-    out.push({x: open, t: 0, i: e.i})
+    open = {newest: e.t, items: [e.post], read: e.read, base: e.base}
+    out.push(open)
   }
-  /* Newest first, a box where its newest post is; ties keep the list's order. */
-  for (const o of out) if ('start' in o.x) o.t = o.x.newest
-  out.sort((a, b) => b.t - a.t || a.i - b.i)
-  return out.map(({x}) => {
-    if (!('start' in x)) return x
-    /* Keyed by its first post, so a box keeps its place and its row as posts join it. */
-    const first = x.items[x.items.length - 1]!.post.uri
-    return {...x.base, id: `${POST_ALERTS_ID}:${first}`, type: 'postAlerts', isRead: x.read, indexedAt: new Date(x.newest).toISOString(), items: x.items} as T
+  return out.map((x) => {
+    if (!('newest' in x)) return x
+    /* Keyed by its newest post: a new post makes a new box at the top, which takes the old one in. */
+    return {...x.base, id: `${POST_ALERTS_ID}:${x.items[0]!.post.uri}`, type: 'postAlerts', isRead: x.read, indexedAt: new Date(x.newest).toISOString(), items: x.items} as T
   })
 }
 

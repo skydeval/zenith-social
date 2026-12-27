@@ -16,7 +16,7 @@ describe('post alert boxes', () => {
       row('reply1', 'reply', '2026-12-26T07:00:00Z'),
     ]
     const out = boxPostAlerts(list)
-    expect(ids(out)).toEqual(['like1', `${POST_ALERTS_ID}:p1`, 'reply1'])
+    expect(ids(out)).toEqual(['like1', `${POST_ALERTS_ID}:p3`, 'reply1'])
     const box = out[1] as Box
     expect(box.type).toBe('postAlerts')
     expect(box.isRead).toBe(false)
@@ -24,23 +24,30 @@ describe('post alert boxes', () => {
     expect(box.items.map((i) => i.post.uri)).toEqual(['p3', 'p2', 'p1'])
     expect(alertPosters(box.items).map((a) => a.did)).toEqual(['ann', 'bo'])
   })
-  it('starts a new box five minutes after a box began', () => {
-    const list = [row('s1', 'subscribedPost', '2026-12-26T09:10:00Z', {items: [post('p3', '2026-12-26T09:10:00Z', 'a'), post('p2', '2026-12-26T09:04:00Z', 'b'), post('p1', '2026-12-26T09:00:00Z', 'c')]})]
+  it('keeps posts hours apart, from different people, in one box', () => {
+    const list = [row('s1', 'subscribedPost', '2026-12-26T20:00:00Z', {items: [post('p3', '2026-12-26T20:00:00Z', 'a'), post('p2', '2026-12-26T14:00:00Z', 'b'), post('p1', '2026-12-26T09:00:00Z', 'a')]})]
+    const out = boxPostAlerts(list) as Box[]
+    expect(ids(out)).toEqual([`${POST_ALERTS_ID}:p3`])
+    expect(alertPosters(out[0]!.items).map((a) => a.did)).toEqual(['a', 'b'])
+  })
+  it('starts the next box down for posts more than two days before the newest', () => {
+    const list = [row('s1', 'subscribedPost', '2026-12-26T09:00:00Z', {items: [post('p3', '2026-12-26T09:00:00Z', 'a'), post('p2', '2026-12-25T09:00:00Z', 'b'), post('p1', '2026-12-24T08:00:00Z', 'c')]})]
     const out = boxPostAlerts(list) as Box[]
     expect(ids(out)).toEqual([`${POST_ALERTS_ID}:p3`, `${POST_ALERTS_ID}:p1`])
-    expect(out[1]!.items.map((i) => i.post.uri)).toEqual(['p2', 'p1'])
+    expect(out[0]!.items.map((i) => i.post.uri)).toEqual(['p3', 'p2'])
   })
   it("doesn't split a box when another notification comes in between", () => {
     const list = [
       row('s1', 'subscribedPost', '2026-12-26T09:02:00Z', {items: [post('p2', '2026-12-26T09:02:00Z', 'a'), post('p1', '2026-12-26T09:00:00Z', 'b')]}),
     ]
     const withLike = [row('like1', 'like', '2026-12-26T09:01:00Z'), ...list].sort((x, y) => y.indexedAt.localeCompare(x.indexedAt))
-    expect(ids(boxPostAlerts(withLike))).toEqual([`${POST_ALERTS_ID}:p1`, 'like1'])
+    expect(ids(boxPostAlerts(withLike))).toEqual([`${POST_ALERTS_ID}:p2`, 'like1'])
   })
-  it('keeps a box under the same key as posts join it', () => {
-    const before = boxPostAlerts([row('s1', 'subscribedPost', '2026-12-26T09:00:00Z', {items: [post('p1', '2026-12-26T09:00:00Z', 'a')]})])
-    const after = boxPostAlerts([row('s1', 'subscribedPost', '2026-12-26T09:02:00Z', {items: [post('p2', '2026-12-26T09:02:00Z', 'b'), post('p1', '2026-12-26T09:00:00Z', 'a')]})])
-    expect(ids(after)).toEqual(ids(before))
+  it('moves the box to the top when a new post comes in', () => {
+    const list = [row('like1', 'like', '2026-12-26T09:05:00Z'), row('s1', 'subscribedPost', '2026-12-26T09:00:00Z', {items: [post('p1', '2026-12-26T09:00:00Z', 'a')]})]
+    const later = [row('s2', 'subscribedPost', '2026-12-26T09:10:00Z', {items: [post('p2', '2026-12-26T09:10:00Z', 'b')]}), ...list]
+    expect(ids(boxPostAlerts(list))).toEqual(['like1', `${POST_ALERTS_ID}:p1`])
+    expect(ids(boxPostAlerts(later))).toEqual([`${POST_ALERTS_ID}:p2`, 'like1'])
   })
   it('leaves a list without post alerts as it is', () => {
     const list = [row('like1', 'like', '2026-12-26T10:00:00Z')]

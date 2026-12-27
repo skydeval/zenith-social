@@ -351,6 +351,7 @@ function PostAlertsRow(props: {n: NotificationView}) {
   const items = () => (props.n.items ?? []).filter((it) => !umbraeWalled(it.actor.did))
   const posters = () => alertPosters(items())
   const others = () => posters().length - 1
+  const what = () => (items().length === 1 ? 'New post' : 'New posts')
   const who = () => {
     const first = posters()[0]
     if (!first) return 'people you get alerts for'
@@ -361,14 +362,14 @@ function PostAlertsRow(props: {n: NotificationView}) {
       href={POST_ALERTS_PATH}
       class="notif post-alerts"
       classList={{unread: !props.n.isRead}}
-      aria-label={`${props.n.isRead ? '' : 'Unread: '}New posts from ${who()}, ${fullDate(props.n.indexedAt)}. Open post alerts`}
+      aria-label={`${props.n.isRead ? '' : 'Unread: '}${what()} from ${who()}, ${fullDate(props.n.indexedAt)}. Open post alerts`}
     >
       <div class="notif-avatars" aria-hidden="true">
         <For each={posters().slice(0, 6)}>{(a) => <Avatar profile={a} size={28} noCard />}</For>
       </div>
       <p class="notif-line" aria-hidden="true">
         <span class="post-alerts-bell"><BellIcon /></span>
-        New posts from{' '}
+        {what()} from{' '}
         <Show when={posters()[0]} fallback={<b>people you get alerts for</b>}>
           {(a) => (
             <>
