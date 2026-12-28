@@ -56,6 +56,12 @@ reports, and several accounts at once.
 Design notes are in [docs/design](docs/design/README.md). Changes are listed in
 [CHANGELOG.md](CHANGELOG.md).
 
+## How it's built
+
+Zenith Social is designed, directed and maintained by skydeval, with AI
+coding agents writing most of the code. The type check and test suite
+run before each release.
+
 ## License
 
 Zenith Social is licensed under the [Apache License 2.0](LICENSE). The name is covered
