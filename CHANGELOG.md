@@ -5,6 +5,13 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.130] - 2026-12-28
+
+### Fixed
+
+- In a chat, the pictures of a shared post no longer scroll over the box
+  you write in.
+
 ## [0.3.129] - 2026-12-27
 
 ### Fixed
