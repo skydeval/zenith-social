@@ -758,7 +758,7 @@ a.record-card:hover { text-decoration: none; background: color-mix(in srgb, var(
 .reaction[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--bg)); }
 .day-sep { display: flex; align-items: center; gap: 10px; margin: 16px 0 6px; color: var(--muted); font-size: calc(0.75rem * var(--fs)); font-weight: 600; }
 .day-sep::before, .day-sep::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-.message-form { position: sticky; bottom: 0; display: flex; align-items: flex-end; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); }
+.message-form { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: flex-end; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); }
 .message-form textarea { flex: 1; font: inherit; line-height: 1.4; padding: 9px 16px; border-radius: 20px; border: 1px solid var(--line); background: color-mix(in srgb, var(--fg) 4%, var(--bg)); color: var(--fg); resize: none; max-height: 160px; overflow-y: hidden; }
 .message-form textarea.full { overflow-y: auto; }
 .message-form textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
