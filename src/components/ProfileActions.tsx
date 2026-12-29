@@ -7,6 +7,7 @@ import {servesFeature} from '#/horizon/routing/features'
 
 import {chat} from '../lexicons'
 import {bellAllowed, type Flags, nextFlags, OFF} from '../lib/activity'
+import {noteFiltersChanged} from '../lib/app-push'
 import {displayName} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {showError, showMessage} from '../state/interactions'
@@ -103,14 +104,17 @@ export function ProfileActions(props: {profile: ProfileDetailed; bellOnly?: bool
             if (changedPub) writes.push(putBlueskySubscription(c.appviewClient, props.profile.did, nextPub))
             if (changedK) writes.push(putPrismSubscription(c.prismClient, props.profile.did, nextKryph!))
             void Promise.all(writes).then(
-              () =>
+              () => {
+                /* The phone's post alerts follow (the push service is sent the new list). */
+                if (changedPub) noteFiltersChanged()
                 showMessage(
                   !anyOn
                     ? `You will no longer receive notifications for @${props.profile.handle}`
                     : !wasOn
                       ? `You'll start receiving notifications for @${props.profile.handle}!`
                       : 'Changes saved',
-                ),
+                )
+              },
               () => {
                 setPublicOn(before)
                 setKryphOn(beforeK)

@@ -1151,6 +1151,22 @@ export const feedbackUpdate = l.procedure(
   ['Forbidden', 'NotFound'],
 )
 
+/**
+ * `app.nearhorizon.push.setPostAlerts`: who the account gets post alerts
+ * for (their posts, their replies, or both), so the push service can send
+ * them to the account's phones. Replaces the whole list; empty clears it.
+ */
+export const pushSetPostAlerts = l.procedure(
+  'app.nearhorizon.push.setPostAlerts',
+  l.params(),
+  l.jsonPayload({
+    posts: l.array(l.string({format: 'did'}), {maxLength: 1000}),
+    replies: l.array(l.string({format: 'did'}), {maxLength: 1000}),
+  }),
+  l.payload(),
+  ['InvalidRequest'],
+)
+
 /*
  * Follow requests for followers-only posts, served by Horizon's push
  * service and sent through the account's PDS. Never public: only the

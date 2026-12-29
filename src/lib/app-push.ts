@@ -1,9 +1,12 @@
+import {nearhorizon} from '#/horizon/lexicons'
 import {HORIZON_PUSH_DID, HORIZON_PUSH_SERVICE} from '#/horizon/push/config'
 import {metAccounts} from '#/horizon/refract/reads'
 import {getCurrentClients, subscribeCurrentClients, type CurrentClients} from '#/horizon/routing/current-clients'
 
 import {app} from '../lexicons'
 import {openRoute} from '../state/deck'
+import type {ProfileDetailed} from '../types'
+import {bellAllowed} from './activity'
 
 /*
  * Notifications where the host's web view offers push (window.Capacitor's
@@ -177,6 +180,68 @@ async function filtersFor(c: CurrentClients): Promise<Filters> {
   }
 }
 
+/*
+ * Post alerts on the phone: the push service is told who the account gets
+ * post alerts for (Bluesky keeps that list to itself), so it can send their
+ * new posts as they come. Only from an app that shows them (code 13 on);
+ * an older one sends nothing at all, so it never clears the list a newer
+ * phone on the same account sent.
+ */
+/* The first app build that shows post alerts. */
+const POST_ALERTS_BUILD = 13
+/* The most accounts sent, and the pages of 100 read for them. */
+const MAX_POST_ALERTS = 1000
+const POST_ALERT_PAGES = 10
+const DID_RE = /^did:(plc:[a-z2-7]{24}|web:[a-zA-Z0-9.-]+(%3A[0-9]+)?)$/
+
+type Subscribed = ProfileDetailed & {viewer?: {activitySubscription?: {post?: boolean; reply?: boolean}}; associated?: {activitySubscription?: {allowSubscriptions?: string}}}
+
+/** Who gets into the list sent: posts, replies, or both, for those who still allow the account. */
+export function postAlertLists(subs: Subscribed[], self: string): {posts: string[]; replies: string[]} {
+  const posts: string[] = []
+  const replies: string[] = []
+  const seen = new Set<string>()
+  for (const p of subs) {
+    const f = p.viewer?.activitySubscription
+    if (!f?.post && !f?.reply) continue
+    if (p.did === self || seen.has(p.did) || p.did.length > 256 || !DID_RE.test(p.did)) continue
+    /* Left out only when their setting says they no longer allow it; not when the answer leaves it out. */
+    if (p.associated?.activitySubscription && !bellAllowed(p)) continue
+    if (seen.size >= MAX_POST_ALERTS) break
+    seen.add(p.did)
+    if (f.post) posts.push(p.did)
+    if (f.reply) replies.push(p.did)
+  }
+  return {posts, replies}
+}
+
+/** The host app's build (version code), where it can say. */
+async function hostBuild(): Promise<number | undefined> {
+  const info = (window as {Capacitor?: {Plugins?: {App?: {getInfo?: () => Promise<{build?: string}>}}}}).Capacitor?.Plugins?.App?.getInfo
+  if (!info) return undefined
+  const build = Number.parseInt((await info().catch(() => undefined))?.build ?? '', 10)
+  return Number.isFinite(build) ? build : undefined
+}
+
+async function sendPostAlerts(c: CurrentClients, prefs: Filters['prefs']) {
+  if (((await hostBuild()) ?? 0) < POST_ALERTS_BUILD) return
+  let lists = {posts: [] as string[], replies: [] as string[]}
+  /* Push for post alerts off: nothing to hold. (A failed read of the settings leaves them unset, which counts as on.) */
+  if (prefs.subscribedPost?.push !== false) {
+    const subs: Subscribed[] = []
+    let cursor: string | undefined
+    for (let i = 0; i < POST_ALERT_PAGES; i++) {
+      /* A page that fails throws: a partly read list never replaces a whole one. */
+      const page = (await c.appviewClient.call(app.bsky.notification.listActivitySubscriptions as never, {limit: 100, cursor} as never)) as unknown as {subscriptions?: Subscribed[]; cursor?: string}
+      subs.push(...(page.subscriptions ?? []))
+      cursor = page.cursor
+      if (!cursor) break
+    }
+    lists = postAlertLists(subs, c.did)
+  }
+  await c.pdsClient.call(nearhorizon.pushSetPostAlerts as never, lists as never, {service: HORIZON_PUSH_SERVICE} as never)
+}
+
 /* The accounts registered on this phone during this page's life, and when their filters were last sent. */
 const sentAt = new Map<string, number>()
 let token: {token: string; appId?: string} | undefined
@@ -184,9 +249,12 @@ let token: {token: string; appId?: string} | undefined
 async function register(c: CurrentClients, p: Plugin, force = false) {
   if (!force && Date.now() - (sentAt.get(c.did) ?? 0) < REFRESH_MS) return
   sentAt.set(c.did, Date.now())
+  let prefs: Filters['prefs'] = {}
   try {
     /* Filters first: the phone shows nothing for an account it has none for. */
-    await p.setFilters(await filtersFor(c))
+    const filters = await filtersFor(c)
+    prefs = filters.prefs
+    await p.setFilters(filters)
     token ??= await p.token()
     if (!token.appId) return
     await c.pdsClient.call(
@@ -197,7 +265,10 @@ async function register(c: CurrentClients, p: Plugin, force = false) {
   } catch {
     /* Tried again on the next refresh. */
     sentAt.delete(c.did)
+    return
   }
+  /* After registering (the push service keeps a list only for an account with a phone). A failure waits for the next refresh. */
+  await sendPostAlerts(c, prefs).catch(() => {})
 }
 
 /** The window event a mute, block or list change made here sends (core code sends it by name). */
