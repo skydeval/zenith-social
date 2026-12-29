@@ -8,6 +8,7 @@ import {createEffect, createMemo, createSignal, createUniqueId, Match, onCleanup
 
 import {asterQuoteRecord, offersAsterQuote} from '#/horizon/thread-lens/aster'
 import {refractPost} from '#/horizon/refract/reads'
+import {lookupPost} from '../state/post-lookup'
 
 import {mediaItemKeys, mediaSpoilerState} from '#/horizon/media-spoilers/read'
 
@@ -266,18 +267,26 @@ function Quote(props: {record: EmbeddedRecord; depth: number; noLink?: boolean; 
   )
 }
 
-/* A quote Bluesky can't find says so at once; if prism still serves the post, it takes the card's place. */
+/*
+ * A quote that came back missing says so at once. If you can see the post
+ * signed in, or prism still serves it, it takes the card's place. A post read
+ * signed out (as moderation reads are) loses quotes of accounts that hide from
+ * signed-out readers, though you may see them.
+ */
 function MissingQuote(props: {record: EmbeddedRecord; depth: number; noLink?: boolean; quotedAt?: string}) {
+  const {bridge} = useApp()
   const [found, setFound] = createSignal<EmbeddedRecord>()
   createEffect(() => {
     const uri = (props.record as {uri: string}).uri
     let gone = false
     onCleanup(() => (gone = true))
     setFound(undefined)
-    void refractPost(uri).then(
-      (view) => view && !gone && setFound(asterQuoteRecord(view as never) as unknown as EmbeddedRecord),
-      () => {},
-    )
+    void lookupPost(bridge, uri)
+      .then((view) => view ?? refractPost(uri))
+      .then(
+        (view) => view && !gone && setFound(asterQuoteRecord(view as never) as unknown as EmbeddedRecord),
+        () => {},
+      )
   })
   return (
     <Show when={found()} keyed fallback={<QuoteBody {...props} />}>
