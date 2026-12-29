@@ -173,6 +173,12 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
    * back into its post when the post comes back into view. Only one
    * pops out like this at a time. Watched on the video's place in the post,
    * which stays where it was while the player floats.
+   *
+   * A video you chose to watch is never muted or started over by this:
+   * back in view it goes on (as you left its sound) only if scrolling
+   * paused it. And it pauses only once it's been out of view for a moment,
+   * so the page shifting under it (a thread reading new replies) doesn't
+   * stop it.
    */
   let chosen = false
   let autoPopped = false
@@ -180,6 +186,11 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
   let onScreen = 1
   /* Closing the floating window to go into the browser's picture-in-picture: it keeps playing there. */
   let toPip = false
+  /* Paused by scrolling away (not by you), so it goes on when it's back. */
+  let pausedByView = false
+  let pauseSoon: ReturnType<typeof setTimeout> | undefined
+  /* How long it must stay out of view before it pauses. */
+  const PAUSE_AFTER_MS = 400
   const putBack = () => {
     autoPopped = false
     if (poppedOne === putBackPaused) poppedOne = undefined
@@ -199,8 +210,15 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
         onScreen = ratio
         if (!el) return
         if (ratio >= 0.6) {
+          clearTimeout(pauseSoon)
           if (autoPopped) return putBack()
-          if (po.active() || settings.disableAutoplay || props.spoiler || !el.paused) return
+          if (po.active() || props.spoiler) return
+          if (chosen) {
+            if (el.paused && pausedByView) void el.play().catch(() => {})
+            pausedByView = false
+            return
+          }
+          if (settings.disableAutoplay || !el.paused) return
           void attach().then(() => {
             if (!el) return
             el.muted = true
@@ -214,13 +232,23 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
             autoPopped = true
             poppedOne = putBackPaused
             po.open()
-          } else if (!keep) el.pause()
+          } else if (!keep) {
+            clearTimeout(pauseSoon)
+            pauseSoon = setTimeout(() => {
+              if (!el || el.paused || onScreen >= 0.6 || po.active() || document.pictureInPictureElement === el) return
+              el.pause()
+              pausedByView = true
+            }, PAUSE_AFTER_MS)
+          }
         }
       },
       {threshold: [0, 0.3, 0.6]},
     )
     io.observe(place)
-    onCleanup(() => io.disconnect())
+    onCleanup(() => {
+      io.disconnect()
+      clearTimeout(pauseSoon)
+    })
     /*
      * Set up a little before it's on screen (half a screen ahead), so it's
      * ready to play when it gets there; behind a spoiler, only once shown.
@@ -292,7 +320,10 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
       chosen = true
       void attach().then(() => void el?.play().catch(() => {}))
     },
-    pause: () => el?.pause(),
+    pause: () => {
+      pausedByView = false
+      el?.pause()
+    },
     stop: () => {
       if (!el) return
       el.pause()
@@ -371,6 +402,7 @@ export function Video(props: {playlist: string; thumbnail?: string; alt?: string
         ref={el}
         loop
         onPlay={() => {
+          pausedByView = false
           sync()
           if (el) claimAudio(el)
         }}
