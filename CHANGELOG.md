@@ -5,6 +5,15 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.133] - 2026-12-29
+
+### Fixed
+
+- A quoted post from an account that hides from signed-out readers no
+  longer shows as deleted where Zenith Social read the outer post signed
+  out. The quote is looked up with your account and shown if you can see
+  it.
+
 ## [0.3.131] - 2026-12-29
 
 ### Fixed
