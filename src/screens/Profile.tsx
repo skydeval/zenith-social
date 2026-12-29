@@ -28,7 +28,7 @@ import {ProfileActions} from '../components/ProfileActions'
 import {ProfileMenu} from '../components/ProfileMenu'
 import {RichText} from '../components/RichText'
 import {PrivateAccountTag} from '../components/PrivateAccountRequest'
-import {shownJoinedDate, JoinedPill} from '../components/JoinedPill'
+import {shownJoinedDate, JoinedPill, DeactivatedPill, shownDeactivated} from '../components/JoinedPill'
 import type {ProfileTab} from '../horizon/feeds'
 import type {ProfileDetailed} from '../types'
 import {altForImage} from '#/horizon/profile-alt/parse'
@@ -114,7 +114,7 @@ export function Profile(props: {actor?: string}) {
       const named = a.startsWith('did:') ? lastHandle(a).catch(() => undefined) : Promise.resolve(a)
       const [g, handle] = await Promise.all([goneFor(e, a), named])
       if (!g) return undefined
-      return {text: goneText(g, handle), handle}
+      return {text: goneText(g, handle), handle, kind: g.kind, did: g.did}
     },
   )
   /*
@@ -219,6 +219,16 @@ export function Profile(props: {actor?: string}) {
     const did = r.did
     void revealProfile(bridge.clients.pdsClient, did).then(
       (rp) => real()?.did === did && !hiddenHere() && revealWith(revealMode() ? 'moderation' : 'aster')({...rp, viewer: undefined}),
+      () => {},
+    )
+  })
+  /* A deactivated account, with the moderation switch on: opened through the moderation read, which still has it. */
+  createEffect(() => {
+    const g = gone()
+    if (g?.kind !== 'deactivated' || !revealMode() || revealed()) return
+    const a = actor()
+    void revealProfile(bridge.clients.pdsClient, g.did ?? a.replace(/^@/, '')).then(
+      (rp) => actor() === a && revealMode() && revealWith('moderation')({...rp, viewer: undefined}),
       () => {},
     )
   })
@@ -442,7 +452,7 @@ export function Profile(props: {actor?: string}) {
       )}
     </Show>
     <section ref={section} aria-labelledby={nameId} hidden={!!editing()}>
-      <Show when={profile.error}>
+      <Show when={profile.error && !revealed()}>
         <Show
           when={gone()}
           fallback={
@@ -624,6 +634,12 @@ export function Profile(props: {actor?: string}) {
             </Show>
             </Show>
             {/* Labels on the account, lined up at the bottom: press one to see what it means and who gave it. */}
+            {/* A deactivated account, as moderation reads mark it: said even across a block. */}
+            <Show when={shownDeactivated(p())}>
+              <ul class="label-notes profile-labels" aria-label="Account status">
+                <DeactivatedPill view={p()} />
+              </ul>
+            </Show>
             {/* Across a block, no labels either (nor the joined date). */}
             <Show when={!blockWalled(p()) && moderateProfileView(p()).labels}>
               {(labels) => (

@@ -1,6 +1,7 @@
 import {Show} from 'solid-js'
 
 import {settings} from '../state/settings'
+import {canReveal} from '../state/moderate'
 import {labelLookStyle} from './LabelPill'
 
 /*
@@ -45,6 +46,26 @@ export function JoinedPill(props: {createdAt?: string; as?: 'li' | 'span'}) {
         )
         return props.as === 'span' ? body() : <li>{body()}</li>
       }}
+    </Show>
+  )
+}
+
+/*
+ * An account that's deactivated, as moderation reads mark it
+ * (`deactivated: true` on the profile view). Shown only to accounts with
+ * the moderation role; no other read carries the mark.
+ */
+export function shownDeactivated(view: object | undefined): boolean {
+  return canReveal() && (view as {deactivated?: unknown} | undefined)?.deactivated === true
+}
+
+export function DeactivatedPill(props: {view?: object; as?: 'li' | 'span'}) {
+  return (
+    <Show when={shownDeactivated(props.view)}>
+      {(() => {
+        const body = () => <span class="pill label-pill deactivated-pill">Deactivated account</span>
+        return props.as === 'span' ? body() : <li>{body()}</li>
+      })()}
     </Show>
   )
 }
