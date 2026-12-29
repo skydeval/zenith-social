@@ -35,6 +35,11 @@ export const GAP_TEXT = {
     message: 'Deleted post',
     comment: 'Thread Lens: a placeholder for a deleted post',
   }),
+  'account-deleted': msg({
+    message: 'Post missing: deleted account',
+    comment:
+      'Thread Lens: a placeholder for a post that is gone because its author deleted their account',
+  }),
   'not-found': msg({
     message: 'Post not found',
     comment: 'Thread Lens: a placeholder for a post that was not found',

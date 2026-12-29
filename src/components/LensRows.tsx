@@ -78,7 +78,9 @@ const textOf = (gap: GapInfo) => {
     const name = listName(gap)
     return name ? `Blocked by the list “${name}”` : i18n._(BLOCKED_BY_A_LIST)
   }
-  const d = (GAP_TEXT as Record<string, Parameters<typeof i18n._>[0] | undefined>)[gap.gap] ?? GAP_GENERIC
+  /* Why a post is missing for a deleted account is said only to moderators; anyone else reads not found. */
+  const kind = gap.gap === 'account-deleted' && !canReveal() ? 'not-found' : gap.gap
+  const d = (GAP_TEXT as Record<string, Parameters<typeof i18n._>[0] | undefined>)[kind] ?? GAP_GENERIC
   return i18n._(d)
 }
 

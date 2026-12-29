@@ -36,6 +36,7 @@ export const KNOWN_GAP_KINDS = [
   'block-state-unknown',
   'blocked',
   'deleted',
+  'account-deleted',
   'not-found',
   'upstream-unavailable',
   'content-stripped',
