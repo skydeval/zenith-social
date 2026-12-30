@@ -5,6 +5,14 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.135] - 2026-12-30
+
+### Fixed
+
+- In a thread you're writing, the alt text box for an image in the second
+  post or later has a Done button to close it, as the first post's does.
+  Ctrl or Cmd + Enter closes it too.
+
 ## [0.3.133] - 2026-12-29
 
 ### Fixed
