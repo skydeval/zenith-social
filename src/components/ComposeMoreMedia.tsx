@@ -19,18 +19,23 @@ export function ComposeMoreMedia(props: {post: DraftPost; n: number; fieldId: st
   const base = () => `cmp-more-${props.post.id}`
   const gif = () => props.post.gif as {gif: GifShape; alt: string} | undefined
 
-  const altPanel = (key: string, label: string, thumb: string, value: () => string, set: (v: string) => void) => (
+  const altPanel = (key: string, label: string, thumb: string, value: () => string, set: (v: string) => void) => {
+    const close = () => {
+      setAltFor(undefined)
+      document.getElementById(`${base()}-altbtn-${key}`)?.focus()
+    }
+    return (
     <div
       class="cmp-alt-panel"
       id={`${base()}-alt-${key}`}
       role="group"
       aria-label={label}
       onKeyDown={(e) => {
-        if (e.key !== 'Escape') return
+        /* Escape, or Cmd or Ctrl + Enter: done with the alt text (not post the thread), as in the first post. */
+        if (e.key !== 'Escape' && !(e.key === 'Enter' && (e.metaKey || e.ctrlKey))) return
         e.preventDefault()
         e.stopPropagation()
-        setAltFor(undefined)
-        document.getElementById(`${base()}-altbtn-${key}`)?.focus()
+        close()
       }}
     >
       <img class="cmp-alt-thumb" src={thumb} alt="" />
@@ -49,11 +54,23 @@ export function ComposeMoreMedia(props: {post: DraftPost; n: number; fieldId: st
           value={value()}
           ref={(el) => queueMicrotask(() => el.focus())}
           aria-invalid={value().length > MAX_ALT}
+          aria-describedby={value().length > MAX_ALT ? `${base()}-altover-${key}` : undefined}
           onInput={(e) => set(e.currentTarget.value)}
         />
+        <Show when={value().length > MAX_ALT}>
+          <p id={`${base()}-altover-${key}`} class="error">
+            Alt text is too long: {value().length - MAX_ALT} over {MAX_ALT} characters.
+          </p>
+        </Show>
+        <div class="cmp-alt-foot">
+          <button type="button" class="btn primary" onClick={close}>
+            Done
+          </button>
+        </div>
       </div>
     </div>
-  )
+    )
+  }
 
   const altButton = (key: string, named: string, has: boolean) => (
     <button
