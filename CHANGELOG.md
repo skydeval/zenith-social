@@ -5,6 +5,12 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.137] - 2026-12-31
+
+### Fixed
+
+- A kryphocron post opened right after you send it (View on the "Your post was sent" notice, or its link) shows at once, instead of saying Loading for up to two minutes.
+
 ## [0.3.136] - 2026-12-31
 
 ### Fixed
