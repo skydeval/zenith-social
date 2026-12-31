@@ -187,7 +187,11 @@ export function ExternalEmbed(props: {external: External; blurMedia: boolean; sa
                 if (gifEl.paused) void gifEl.play()
                 else gifEl.pause()
               }}
-            />
+            >
+              <span class="gif-badge" aria-hidden="true">
+                GIF
+              </span>
+            </button>
             {/*
              * The badge marks alt text the poster gave (or kept), not the GIF site's own.
              * Pressing it drops the alt text down over the GIF (pressing the GIF itself plays or pauses it).

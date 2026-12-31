@@ -1120,6 +1120,8 @@ a.tag:hover { text-decoration: underline; }
 /* A GIF's alt text, dropped down over the GIF from its ALT badge. */
 .gif-alt-pop { position: absolute; left: 6px; right: 6px; bottom: 34px; z-index: 2; max-height: calc(100% - 46px); overflow-y: auto; overscroll-behavior: contain; padding: 8px 10px; border-radius: 8px; background: rgb(0 0 0 / 0.85); color: #fff; font-size: calc(0.875rem * var(--fs)); line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; user-select: text; }
 .alt-btn.large ~ .gif-alt-pop { bottom: 42px; }
+/* A linked GIF has its GIF badge bottom left (as an uploaded one does), so its ALT button sits bottom right. */
+.gif-box .alt-btn { left: auto; right: 6px; }
 
 /* The image viewer: a strip of images, the current one centred and its neighbours showing at the sides. */
 .lightbox { border: 0; padding: 0; background: transparent; width: 100vw; height: 100dvh; max-width: none; max-height: none; overflow: hidden; }
