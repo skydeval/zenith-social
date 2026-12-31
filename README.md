@@ -1,6 +1,7 @@
 # Zenith Social
 
-Zenith Social is a web client for Bluesky, built from the ground up as a deck.
+Zenith Social is a web client for Bluesky and the wider AT Protocol, built
+from the ground up as a deck.
 
 Most Bluesky clients are versions of Bluesky's own app, so they share its
 layout: one timeline down the middle of the screen. Zenith Social is built around
@@ -28,6 +29,10 @@ ahead of time.
 - **Thread Lens.** Shows the conversation around posts from people you've
   blocked or who've blocked you, and around deleted posts, so a thread
   doesn't simply break off.
+- **kryphocron and Umbrae posts.** Reads and writes kryphocron posts, and
+  Umbrae posts where your server supports Umbrae, beside public ones.
+- **Your choice of AppView.** Pick which AppView Zenith Social reads from,
+  in Settings › Zenith › AppViews.
 - **Backdrops and themes.** Gradient backdrops with their own colours, a
   seasonal backdrop, a fine grain, your own custom backdrop, and buttons and
   badges that can take on its colours, in light, dim and dark.
