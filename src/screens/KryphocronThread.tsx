@@ -168,14 +168,34 @@ export function KryphocronThread(props: {uri?: string; hidden?: boolean}) {
       refreshing = false
     }
   }
-  /* Its address known: given (a column), or found from its link. */
-  const located = () => !!props.uri || !!linkedNow()
+  /* Read past the thread cache (which would give back the first, empty answer for up to a minute), for a post just sent. */
+  let freshBusy = false
+  const readFresh = async () => {
+    const a = anchor()
+    if (freshBusy || !a) return
+    freshBusy = true
+    try {
+      const next = props.hidden ? await fetchHiddenThread(a) : await fetchKryphocronThread(a, BELOW)
+      if (a !== anchor()) return
+      mutate(next as never)
+      if (props.hidden) rememberHiddenThread(a, next)
+      else rememberKryphocronThread(a, next)
+      /* A failed first read stays failed through mutate: read again, from the cache just filled. */
+      if (thread.error) void refetchThread()
+    } catch {
+      /* Asked again on the next tick. */
+    } finally {
+      freshBusy = false
+    }
+  }
+  /* Its address known: given (a column), read from a kryphocron link (which holds it whole), or found from a hidden post's link. */
+  const located = () => !!props.uri || !props.hidden || !!linkedNow()
   const notYet = () => freshOwn() && !linked.loading && (!located() || (!thread.loading && !items().length))
   createEffect(() => {
     if (!notYet()) return
     const again = setInterval(() => {
       if (!located()) void refetchLinked()
-      else void refetchThread()
+      else void readFresh()
     }, 1500)
     onCleanup(() => clearInterval(again))
   })
