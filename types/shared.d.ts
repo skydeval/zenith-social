@@ -116,6 +116,7 @@ declare module '#/horizon/routing/prism' {
   import type {Client} from '@atproto/lex'
   export function getPrismClient(pdsClient: Client): Client
   export const PRISM_URL: string
+  export const PRISM_SERVICE: string
 }
 
 declare module '#/horizon/switches' {

@@ -1,5 +1,5 @@
 import {nearhorizon} from '#/horizon/lexicons'
-import {listPrismSubscriptions, type PrismRow} from '#/horizon/private/activity-subscriptions/api'
+import {type PrismRow} from '#/horizon/private/activity-subscriptions/api'
 import {HORIZON_PUSH_DID, HORIZON_PUSH_SERVICE} from '#/horizon/push/config'
 import {metAccounts} from '#/horizon/refract/reads'
 import {getCurrentClients, subscribeCurrentClients, type CurrentClients} from '#/horizon/routing/current-clients'
@@ -9,6 +9,7 @@ import {openRoute} from '../state/deck'
 import {settings} from '../state/settings'
 import type {ProfileDetailed} from '../types'
 import {bellAllowed} from './activity'
+import {listPrismBells} from './prism-bell'
 
 /*
  * Notifications where the host's web view offers push (window.Capacitor's
@@ -256,14 +257,14 @@ async function sendPostAlerts(c: CurrentClients, prefs: Filters['prefs']) {
       if (!cursor) break
     }
     lists = postAlertLists(subs, c.did)
-    /* Accounts Bluesky withholds: their bell is kept at prism, so prism's list says which of them, and how. */
+    /* Accounts Bluesky withholds: their bell is kept at prism (in Bluesky's own form), so prism's list says which of them, and how. */
     const held = new Set(settings.refractBells)
     if (held.size) {
       const rows: PrismRow[] = []
       let pcursor: string | undefined
       for (let i = 0; i < POST_ALERT_PAGES; i++) {
-        const page = await listPrismSubscriptions(c.prismClient, {limit: 100, cursor: pcursor})
-        rows.push(...page.rows)
+        const page = await listPrismBells(c.pdsClient, pcursor)
+        rows.push(...page.subscriptions.map((v) => ({subject: v.did, flags: {post: !!v.viewer?.activitySubscription?.post, reply: !!v.viewer?.activitySubscription?.reply}})))
         pcursor = page.cursor
         if (!pcursor) break
       }
