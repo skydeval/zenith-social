@@ -5,6 +5,13 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.138] - 2026-12-31
+
+### Fixed
+
+- A YouTube video (or other player) in a quoted post shows its picture across the whole player, not as a small square in its corner; a GIF in a quoted post plays and pauses from anywhere on it, with its badges in their corners.
+- Notifications no longer skip days: when the newest ones don't reach back to what was shown last time, the ones in between are read straight away, so post alerts box by two days again instead of one box sitting on top of week-old notifications.
+
 ## [0.3.137] - 2026-12-31
 
 ### Fixed

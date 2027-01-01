@@ -135,7 +135,7 @@ main:focus { outline: none; }
 .icon.icon-filled { fill: currentColor; stroke: none; }
 
 .shell { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
-/* The wide layout, where the page runs under the phone's bars (the app turned sideways): clear of the status bar above and the gesture bar below, with the page's surface behind the status bar's icons (as phone.css does). */
+/* The wide layout, where the page runs under the phone's bars (a phone turned sideways): clear of the status bar above and the gesture bar below, with the page's surface behind the status bar's icons (as phone.css does). */
 .shell:has(> .topbar) { padding-top: var(--inset-top); padding-bottom: var(--inset-bottom); }
 .shell:has(> .topbar)::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: var(--inset-top); background: var(--surface); z-index: 60; pointer-events: none; }
 
