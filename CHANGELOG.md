@@ -5,6 +5,12 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.145] - 2027-01-01
+
+### Fixed
+
+- The post alerts box in the Umbrae and Kryphocron tabs opens a list of those post alerts, not the public ones.
+
 ## [0.3.144] - 2027-01-01
 
 ### Fixed
