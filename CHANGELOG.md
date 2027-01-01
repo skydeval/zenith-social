@@ -5,6 +5,12 @@ All notable changes to Zenith Social are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and Zenith Social uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.142] - 2027-01-01
+
+### Changed
+
+- A profile's bell has one Posts box and one Replies box, and each covers their kryphocron posts too.
+
 ## [0.3.140] - 2026-12-31
 
 ### Fixed
