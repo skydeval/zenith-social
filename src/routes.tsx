@@ -100,6 +100,8 @@ export function AppRoutes() {
           <Route path="/topic/:topic" component={Topic} />
           <Route path="/notifications" component={() => <Notifications />} />
           <Route path="/notifications/post-alerts" component={() => <Notifications only="activity" />} />
+          <Route path="/notifications/post-alerts/kryphocron" component={() => <Notifications only="activity" startMode="kryphocron" />} />
+          <Route path="/notifications/post-alerts/umbrae" component={() => <Notifications only="activity" startMode="hidden" />} />
           <Route path="/search" component={() => <Search />} />
           <Route path="/saved" component={() => <Saved />} />
           <Route path="/settings" component={Settings} />

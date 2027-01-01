@@ -12,6 +12,8 @@ const FIXED: Record<string, string> = {
   '/messages/settings': 'Chat settings',
   '/notifications': 'Notifications',
   '/notifications/post-alerts': 'Post alerts',
+  '/notifications/post-alerts/kryphocron': 'Kryphocron post alerts',
+  '/notifications/post-alerts/umbrae': 'Umbrae post alerts',
   '/settings': 'Settings',
   '/settings/saved-feeds': 'Pinned feeds',
   '/settings/threads': 'Thread preferences',

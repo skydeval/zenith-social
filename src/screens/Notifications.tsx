@@ -347,7 +347,12 @@ export const POST_ALERTS_PATH = '/notifications/post-alerts'
  * alert (a column of its own in the deck); its spoken name is the line
  * that says who posted, not all the text in it.
  */
-function PostAlertsRow(props: {n: NotificationView}) {
+/** Each view's own page of post alerts: Public's, Kryphocron's or Umbrae's. */
+export function postAlertsPath(mode: NotificationsMode): string {
+  return mode === 'public' ? POST_ALERTS_PATH : `${POST_ALERTS_PATH}/${mode === 'hidden' ? 'umbrae' : 'kryphocron'}`
+}
+
+function PostAlertsRow(props: {n: NotificationView; mode: NotificationsMode}) {
   const items = () => (props.n.items ?? []).filter((it) => !umbraeWalled(it.actor.did))
   const posters = () => alertPosters(items())
   const others = () => posters().length - 1
@@ -359,7 +364,7 @@ function PostAlertsRow(props: {n: NotificationView}) {
   }
   return (
     <A
-      href={POST_ALERTS_PATH}
+      href={postAlertsPath(props.mode)}
       class="notif post-alerts"
       classList={{unread: !props.n.isRead}}
       aria-label={`${props.n.isRead ? '' : 'Unread: '}${what()} from ${who()}, ${fullDate(props.n.indexedAt)}. Open post alerts`}
@@ -396,7 +401,7 @@ function PostAlertsRow(props: {n: NotificationView}) {
 }
 
 /** `arrived`: came in while the list was shown, so it slides in at the top. */
-function Row(props: {n: NotificationView; arrived?: boolean; root: () => Element | null | undefined}) {
+function Row(props: {n: NotificationView; mode: NotificationsMode; arrived?: boolean; root: () => Element | null | undefined}) {
   return (
     <VirtualRow as="li" classList={{arrived: !!props.arrived}} root={props.root}>
       <div class="row-in">
@@ -415,7 +420,7 @@ function Row(props: {n: NotificationView; arrived?: boolean; root: () => Element
           )}
         </Match>
         <Match when={props.n.type === 'postAlerts' && props.n.items}>
-          <PostAlertsRow n={props.n} />
+          <PostAlertsRow n={props.n} mode={props.mode} />
         </Match>
         <Match when={props.n.type === 'subscribedPost' && props.n.items}>
           {(items) => <For each={items()}>{(it) => <NotifPost post={it.post} parent={it.parent} unread={!props.n.isRead} />}</For>}
@@ -502,7 +507,7 @@ function writeKept(did: string, notifications: NotificationView[], cursor: strin
 
 /** `pauseLive`: called when new ones arrive while you're scrolled down; the column's Live switch turns off until you turn it back on. */
 /** `only`: one tab on its own, as a page (Post alerts, opened from All's box): no tabs, its own title. */
-export function Notifications(props: {inColumn?: boolean; live?: () => boolean; pauseLive?: () => void; only?: 'activity'}) {
+export function Notifications(props: {inColumn?: boolean; live?: () => boolean; pauseLive?: () => void; only?: 'activity'; startMode?: NotificationsMode}) {
   const {bridge} = useApp()
   const scroll = useScrollRoot()
   const live = () => props.live?.() ?? false
@@ -515,7 +520,9 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
     const c = showNewColour()
     return c ? {'--sn-bg': c[0], '--sn-ink': c[1], ...(c[2] ? {'--sn-edge': c[2]} : {})} : undefined
   }
-  const [mode, setMode] = createSignal<NotificationsMode>('public')
+  const heading = () => (!props.only ? 'Notifications' : mode() === 'hidden' ? 'Umbrae post alerts' : mode() === 'kryphocron' ? 'Kryphocron post alerts' : 'Post alerts')
+  /* A page of post alerts stays in the view it was opened from. */
+  const [mode, setMode] = createSignal<NotificationsMode>(props.startMode ?? 'public')
   /* Filter pills within each view; a view starts on All. */
   const [filter, setFilter] = createSignal<NotificationsFilter>(props.only ?? 'all')
   const features = useTick(subscribePrismFeatures)
@@ -533,7 +540,10 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
    */
   const [built, setBuilt] = createSignal(BUILD_STEP)
   /* In All, post alerts go into one box; elsewhere each alerted post is a row of its own. */
-  const shownItems = createMemo(() => (filter() === 'all' ? boxPostAlerts(items()) : splitPostAlerts(items())))
+  /* Umbrae's list has no alerts-only read, so its page of post alerts keeps just those. */
+  const shownItems = createMemo(() =>
+    filter() === 'all' ? boxPostAlerts(items()) : splitPostAlerts(props.only && mode() === 'hidden' ? items().filter((n) => n.type === 'subscribedPost') : items()),
+  )
   const builtItems = createMemo(() => shownItems().slice(0, built()))
   /* Rows put in above the built ones push them down: the window grows by as many, so none goes from under you. */
   const setItemsAbove = (next: NotificationView[]) => {
@@ -882,7 +892,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
   })
 
   onMount(() => {
-    setScreenTitle(props.only ? 'Post alerts' : 'Notifications')
+    setScreenTitle(heading())
     /* A moment after it opens, so the shown view's own read goes first. */
     const ahead = setTimeout(readOtherAhead, 1500)
     /* Umbrae turns on a moment after start (its grant is read from the sign-in): its view is read ahead then. */
@@ -905,15 +915,15 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
   }
   /* Umbrae went: back to Public. */
   createEffect(() => {
-    if (!modes().includes(mode())) setMode('public')
+    if (!props.startMode && !modes().includes(mode())) setMode('public')
   })
 
   return (
-    <section aria-labelledby={props.inColumn ? undefined : 'notif-title'} aria-label={props.inColumn ? (props.only ? 'Post alerts' : 'Notifications') : undefined}>
+    <section aria-labelledby={props.inColumn ? undefined : 'notif-title'} aria-label={props.inColumn ? heading() : undefined}>
       <div ref={seenStrip} class="seen-strip" aria-hidden="true" />
       <Show when={!props.inColumn}>
         <div class="screen-head">
-          <h1 id="notif-title">{props.only ? 'Post alerts' : 'Notifications'}</h1>
+          <h1 id="notif-title">{heading()}</h1>
           <Show when={!props.only}>
             <button type="button" class="btn" onClick={() => openInDeck({kind: 'notifications'})}>
               Open as a column
@@ -984,7 +994,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
           {(n) => (
             /* Everyone in it is in an Umbrae block with you: dropped, as the AppView drops notifications across a public block. */
             <Show when={!notifWalled(n())}>
-              <Row n={n()} arrived={arrived.has(n().id)} root={() => scroll.root()} />
+              <Row n={n()} mode={mode()} arrived={arrived.has(n().id)} root={() => scroll.root()} />
             </Show>
           )}
         </KeyedFor>
