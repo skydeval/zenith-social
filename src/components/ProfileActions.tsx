@@ -177,7 +177,7 @@ function BellDialog(props: {profile: ProfileDetailed; initial: Flags; stored: Fl
         </label>
         <Show when={props.alsoKryphocron}>
           <p class="bell-note" id="bell-note">
-            Their kryphocron posts and replies too.
+            Their kryphocron and Umbrae posts and replies too.
           </p>
         </Show>
       </fieldset>
