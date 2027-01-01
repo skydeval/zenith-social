@@ -27,6 +27,13 @@ const untilFound = typeof document !== 'undefined' && 'onbeforematch' in documen
 /* A row's answer to coming near or going: measured first, then (if it goes) what to do once every row has been measured. */
 type Near = (near: boolean) => (() => void) | void
 type Watcher = {io: IntersectionObserver; rows: Map<Element, Near>}
+
+/** Each reported row's latest state, in the order rows were first reported. */
+export function latestStates<T>(entries: readonly {target: T; isIntersecting: boolean}[]): Map<T, boolean> {
+  const latest = new Map<T, boolean>()
+  for (const e of entries) latest.set(e.target, e.isIntersecting)
+  return latest
+}
 const watchers = new Map<Element | null, Watcher>()
 
 /*
@@ -40,7 +47,21 @@ function watch(root: Element | null, el: Element, on: Near): () => void {
     const rows = new Map<Element, Near>()
     const io = new IntersectionObserver(
       (entries) => {
-        const after = entries.map((e) => rows.get(e.target)?.(e.isIntersecting))
+        /*
+         * A row can be reported twice in one go (gone, then back, in a fast
+         * scroll): only its latest state counts. Acting on the first would
+         * take it out while it's on screen, with nothing to bring it back.
+         */
+        const after = [...latestStates(entries)].map(([el, isNear]) => {
+          const then = rows.get(el)?.(isNear)
+          if (!then || isNear) return then
+          /* Once it's out, ask again where it is, so a row that came back meanwhile is put back. */
+          return () => {
+            then()
+            io.unobserve(el)
+            io.observe(el)
+          }
+        })
         batch(() => after.forEach((f) => f?.()))
       },
       {root, rootMargin: KEEP_MARGIN},
