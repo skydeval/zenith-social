@@ -5,10 +5,10 @@ import {phoneDevice} from '../lib/phone'
 import {setSettings, settings} from './settings'
 
 /*
- * Theme, backdrop and text, kept apart for phones (either way up) and wider
- * screens: each follows the account to its other devices on its own
+ * Theme, backdrop and text, kept apart for phones and tablets (any size,
+ * either way up) and computers: each follows the account to its other devices on its own
  * (settings.appearance and settings.phoneAppearance). Until something is
- * changed on a phone, it shows the same as wider screens; the first
+ * changed on a phone or tablet, it shows the same as computers; the first
  * change there starts its own copy from them.
  */
 export function appearance(): Appearance {

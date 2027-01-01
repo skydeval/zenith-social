@@ -15,16 +15,18 @@ export const phone = createRoot(() => {
 })
 
 /*
- * A phone, whichever way it's turned: the phone layout, or a touch screen
- * under 800px tall (a phone on its side, in the wide layout). Theme,
- * backdrop and text follow this rather than the layout, so turning a phone
- * doesn't change them.
+ * A phone or tablet, at any size and either way up: the app, or a device
+ * whose main pointer is a finger. Anything else (a computer, even in a
+ * narrow window) is not. Theme, backdrop and text follow this rather than
+ * the layout, so mobile and computers each keep their own.
  */
-export const PHONE_DEVICE_QUERY = `${PHONE_QUERY}, (max-height: 799px) and (pointer: coarse)`
+export const PHONE_DEVICE_QUERY = '(pointer: coarse)'
+
+const inApp = () => typeof window !== 'undefined' && !!(window as {Capacitor?: {isNativePlatform?: () => boolean}}).Capacitor?.isNativePlatform?.()
 
 export const phoneDevice = createRoot(() => {
   const q = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(PHONE_DEVICE_QUERY) : undefined
-  const [on, setOn] = createSignal(!!q?.matches)
-  q?.addEventListener?.('change', (e) => setOn(e.matches))
+  const [on, setOn] = createSignal(inApp() || !!q?.matches)
+  q?.addEventListener?.('change', (e) => setOn(inApp() || e.matches))
   return on
 })

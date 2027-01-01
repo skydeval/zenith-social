@@ -430,7 +430,7 @@ export function AppearanceSettings() {
   return (
     <SettingsPage title="Appearance">
       <p class="setting-tip pad">
-        {phoneDevice() ? 'Theme, backdrop and text here are for phones: they follow your account to your other phones, and wider screens keep their own.' : 'Theme, backdrop and text here are for wider screens: they follow your account to your other computers and tablets, and phones keep their own.'}
+        {phoneDevice() ? 'Theme, backdrop and text here are for phones and tablets: they follow your account to your other phones and tablets, and computers keep their own.' : 'Theme, backdrop and text here are for computers: they follow your account to your other computers, and phones and tablets keep their own.'}
       </p>
       <Group title="Theme">
         <Choice
