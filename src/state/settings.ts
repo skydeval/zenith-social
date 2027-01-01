@@ -44,6 +44,8 @@ export type AppSettings = {
   popOutOnScroll: boolean
   /** The same on a phone, where it's off unless turned on: a floating player covers too much of a small screen. */
   popOutOnScrollPhone: boolean
+  /** Accounts Bluesky withholds whose bell is kept at prism (ProfileActions): their public posts join the phone's post alerts. */
+  refractBells: string[]
   subtitlesEnabled: boolean
   /** "Use Bluesky's moderation" turned off (only takes effect for adults). */
   bskyModerationOff: boolean
@@ -159,6 +161,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   disableAutoplay: prefersReducedMotion(),
   popOutOnScroll: true,
   popOutOnScrollPhone: false,
+  refractBells: [],
   subtitlesEnabled: true,
   bskyModerationOff: false,
   hiddenPosts: [],

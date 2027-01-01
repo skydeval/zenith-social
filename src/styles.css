@@ -1441,6 +1441,7 @@ a.tag:hover { text-decoration: underline; }
 .round-btn.active { color: var(--accent); border-color: var(--accent); }
 .bell-group { border: 0; padding: 0; margin: 0 0 8px; }
 .bell-group legend { font-weight: 600; margin-bottom: 4px; }
+.bell-note { margin: 4px 0 0; color: var(--muted); font-size: calc(0.875rem * var(--fs)); }
 .activity-row-action { display: inline-flex; align-items: center; gap: 8px; }
 .link-box { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; overflow-wrap: anywhere; font-family: ui-monospace, monospace; font-size: calc(0.875rem * var(--fs)); }
 .message.system { align-self: center; text-align: center; font-size: calc(0.8125rem * var(--fs)); }

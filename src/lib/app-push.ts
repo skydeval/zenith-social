@@ -1,10 +1,12 @@
 import {nearhorizon} from '#/horizon/lexicons'
+import {listPrismSubscriptions, type PrismRow} from '#/horizon/private/activity-subscriptions/api'
 import {HORIZON_PUSH_DID, HORIZON_PUSH_SERVICE} from '#/horizon/push/config'
 import {metAccounts} from '#/horizon/refract/reads'
 import {getCurrentClients, subscribeCurrentClients, type CurrentClients} from '#/horizon/routing/current-clients'
 
 import {app} from '../lexicons'
 import {openRoute} from '../state/deck'
+import {settings} from '../state/settings'
 import type {ProfileDetailed} from '../types'
 import {bellAllowed} from './activity'
 
@@ -215,6 +217,22 @@ export function postAlertLists(subs: Subscribed[], self: string): {posts: string
   return {posts, replies}
 }
 
+/** Prism-kept bells for accounts Bluesky withholds, added to the lists (each once, within the cap). */
+export function withRefractBells(lists: {posts: string[]; replies: string[]}, rows: PrismRow[], held: Set<string>, self: string): {posts: string[]; replies: string[]} {
+  const posts = [...lists.posts]
+  const replies = [...lists.replies]
+  const seen = new Set([...posts, ...replies])
+  for (const r of rows) {
+    if (!held.has(r.subject) || r.subject === self || seen.has(r.subject) || !DID_RE.test(r.subject)) continue
+    if (!r.flags.post && !r.flags.reply) continue
+    if (seen.size >= MAX_POST_ALERTS) break
+    seen.add(r.subject)
+    if (r.flags.post) posts.push(r.subject)
+    if (r.flags.reply) replies.push(r.subject)
+  }
+  return {posts, replies}
+}
+
 /** The host app's build (version code), where it can say. */
 async function hostBuild(): Promise<number | undefined> {
   const info = (window as {Capacitor?: {Plugins?: {App?: {getInfo?: () => Promise<{build?: string}>}}}}).Capacitor?.Plugins?.App?.getInfo
@@ -238,6 +256,19 @@ async function sendPostAlerts(c: CurrentClients, prefs: Filters['prefs']) {
       if (!cursor) break
     }
     lists = postAlertLists(subs, c.did)
+    /* Accounts Bluesky withholds: their bell is kept at prism, so prism's list says which of them, and how. */
+    const held = new Set(settings.refractBells)
+    if (held.size) {
+      const rows: PrismRow[] = []
+      let pcursor: string | undefined
+      for (let i = 0; i < POST_ALERT_PAGES; i++) {
+        const page = await listPrismSubscriptions(c.prismClient, {limit: 100, cursor: pcursor})
+        rows.push(...page.rows)
+        pcursor = page.cursor
+        if (!pcursor) break
+      }
+      lists = withRefractBells(lists, rows, held, c.did)
+    }
   }
   await c.pdsClient.call(nearhorizon.pushSetPostAlerts as never, lists as never, {service: HORIZON_PUSH_SERVICE} as never)
 }

@@ -1035,6 +1035,7 @@ declare module '#/horizon/push/config' {
 declare module '#/horizon/private/activity-subscriptions/api' {
   import type {Client} from '@atproto/lex'
   type Flags = {post: boolean; reply: boolean}
+  export type PrismRow = {subject: string; flags: Flags}
   export function putBlueskySubscription(appview: Client, subject: string, flags: Flags): Promise<void>
   export function putPrismSubscription(prism: Client, subject: string, flags: Flags): Promise<Flags>
   export function listPrismSubscriptions(prism: Client, page: {limit: number; cursor?: string}, opts?: {shared?: boolean}): Promise<{rows: Array<{subject: string; flags: Flags}>; cursor?: string}>
@@ -1059,6 +1060,7 @@ declare module '#/horizon/refract/marker' {
   export function noteRestored(did: string): void
   export function isNotedRestored(did: string | undefined): boolean
   export function clearNotedRestored(): void
+  export function readRestored(view: unknown): {community: string; tier: 1 | 2; labeler?: string} | undefined
 }
 
 declare module '#/horizon/refract/reads' {

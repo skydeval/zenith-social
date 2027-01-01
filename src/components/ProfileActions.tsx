@@ -3,6 +3,7 @@ import {createResource, createSignal, Show} from 'solid-js'
 
 import {listPrismSubscriptions, putBlueskySubscription, putPrismSubscription} from '#/horizon/private/activity-subscriptions/api'
 import {ACTIVITY_FEATURE} from '#/horizon/private/activity-subscriptions/common'
+import {isNotedRestored, readRestored} from '#/horizon/refract/marker'
 import {servesFeature} from '#/horizon/routing/features'
 
 import {chat} from '../lexicons'
@@ -11,6 +12,7 @@ import {noteFiltersChanged} from '../lib/app-push'
 import {displayName} from '../lib/paths'
 import {useApp} from '../state/api-context'
 import {showError, showMessage} from '../state/interactions'
+import {setSettings, settings} from '../state/settings'
 import type {ProfileDetailed} from '../types'
 import {Dialog} from './Dialog'
 import {BellIcon, ChatIcon} from './Icons'
@@ -28,8 +30,16 @@ export function ProfileActions(props: {profile: ProfileDetailed; bellOnly?: bool
   const [bell, setBell] = createSignal(false)
   const [publicOn, setPublicOn] = createSignal<Flags>()
   const [kryphOn, setKryphOn] = createSignal<Flags>()
-  const pub = () => publicOn() ?? ((props.profile.viewer as {activitySubscription?: Flags} | undefined)?.activitySubscription ?? OFF)
   const kryphShown = () => !!bridge.source() && servesFeature(ACTIVITY_FEATURE, c.did)
+  /*
+   * An account Bluesky withholds (served by prism): Bluesky won't tell you of
+   * its posts, so its bell is kept at prism, which does. Prism keeps one
+   * setting per account, for its public and kryphocron posts alike, so the
+   * dialog shows Posts and Replies only.
+   */
+  const viaPrism = () => kryphShown() && (!!readRestored(props.profile) || isNotedRestored(props.profile.did))
+  const pub = () =>
+    publicOn() ?? (viaPrism() ? kryphFlags() : ((props.profile.viewer as {activitySubscription?: Flags} | undefined)?.activitySubscription ?? OFF))
   /* Your kryphocron subscription to them, from prism's list (a few pages at most). */
   const [kryph] = createResource(
     () => (kryphShown() ? props.profile.did : undefined),
@@ -47,6 +57,13 @@ export function ProfileActions(props: {profile: ProfileDetailed; bellOnly?: bool
   )
   const kryphFlags = () => kryphOn() ?? (kryph.error ? undefined : kryph()) ?? OFF
   const ringing = () => pub().post || pub().reply || kryphFlags().post || kryphFlags().reply
+  /* Kept in settings (synced through prism), so the phone's post alerts take in their public posts too. */
+  const noteRefractBell = (on: boolean) => {
+    const did = props.profile.did
+    const had = settings.refractBells.includes(did)
+    if (on && !had) setSettings('refractBells', [...settings.refractBells, did])
+    if (!on && had) setSettings('refractBells', settings.refractBells.filter((d) => d !== did))
+  }
 
   const [availability] = createResource(
     /* Signed out there's no one to message as. */
@@ -88,9 +105,31 @@ export function ProfileActions(props: {profile: ProfileDetailed; bellOnly?: bool
         <BellDialog
           profile={props.profile}
           initial={pub()}
-          kryph={kryphShown() ? kryphFlags() : undefined}
+          kryph={kryphShown() && !viaPrism() ? kryphFlags() : undefined}
+          alsoKryphocron={viaPrism()}
           onClose={() => setBell(false)}
           onSave={(nextPub, nextKryph) => {
+            if (viaPrism()) {
+              const before = pub()
+              const wasOn = before.post || before.reply
+              const anyOn = nextPub.post || nextPub.reply
+              setBell(false)
+              setPublicOn(nextPub)
+              setKryphOn(nextPub)
+              void putPrismSubscription(c.prismClient, props.profile.did, nextPub).then(
+                () => {
+                  noteRefractBell(anyOn)
+                  noteFiltersChanged()
+                  showMessage(!anyOn ? `You will no longer receive notifications for @${props.profile.handle}` : !wasOn ? `You'll start receiving notifications for @${props.profile.handle}!` : 'Changes saved')
+                },
+                () => {
+                  setPublicOn(undefined)
+                  setKryphOn(undefined)
+                  showError('Could not save changes')
+                },
+              )
+              return
+            }
             const before = pub()
             const beforeK = kryphFlags()
             const changedPub = before.post !== nextPub.post || before.reply !== nextPub.reply
@@ -128,7 +167,7 @@ export function ProfileActions(props: {profile: ProfileDetailed; bellOnly?: bool
   )
 }
 
-function BellDialog(props: {profile: ProfileDetailed; initial: Flags; kryph?: Flags; onClose: () => void; onSave: (pub: Flags, kryph?: Flags) => void}) {
+function BellDialog(props: {profile: ProfileDetailed; initial: Flags; kryph?: Flags; alsoKryphocron?: boolean; onClose: () => void; onSave: (pub: Flags, kryph?: Flags) => void}) {
   const [pub, setPub] = createSignal(props.initial)
   const [kryph, setKryph] = createSignal(props.kryph ?? OFF)
   const dirty = () =>
@@ -148,6 +187,9 @@ function BellDialog(props: {profile: ProfileDetailed; initial: Flags; kryph?: Fl
           <input type="checkbox" checked={pub().reply} onChange={(e) => setPub((o) => nextFlags(o, {reply: e.currentTarget.checked}))} />
           <span>Replies</span>
         </label>
+        <Show when={props.alsoKryphocron}>
+          <p class="bell-note">Their kryphocron posts and replies too.</p>
+        </Show>
       </fieldset>
       <Show when={props.kryph}>
         <fieldset class="bell-group">
