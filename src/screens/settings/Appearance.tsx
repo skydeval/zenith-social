@@ -34,7 +34,7 @@ import {
 import {BackdropSwatch} from '../../components/BackdropSwatch'
 import {Dialog} from '../../components/Dialog'
 import {focusAfter} from '../../lib/focus'
-import {phone} from '../../lib/phone'
+import {phoneDevice} from '../../lib/phone'
 import {Choice, Group, SettingsPage, Toggle} from '../../components/settings'
 import {LabelColours} from './LabelColours'
 import {setSettings, settings} from '../../state/settings'
@@ -430,7 +430,7 @@ export function AppearanceSettings() {
   return (
     <SettingsPage title="Appearance">
       <p class="setting-tip pad">
-        {phone() ? 'Theme, backdrop and text here are for phones: they follow your account to your other phones, and wider screens keep their own.' : 'Theme, backdrop and text here are for wider screens: they follow your account to your other computers and tablets, and phones keep their own.'}
+        {phoneDevice() ? 'Theme, backdrop and text here are for phones: they follow your account to your other phones, and wider screens keep their own.' : 'Theme, backdrop and text here are for wider screens: they follow your account to your other computers and tablets, and phones keep their own.'}
       </p>
       <Group title="Theme">
         <Choice
