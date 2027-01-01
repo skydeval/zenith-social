@@ -15,6 +15,16 @@ export function newestTime(items: Timed[]): number {
   return max
 }
 
+/* The oldest time among them; Infinity for none. */
+export function oldestTime(items: Timed[]): number {
+  let min = Infinity
+  for (const n of items) {
+    const t = Date.parse(n.indexedAt)
+    if (Number.isFinite(t) && t < min) min = t
+  }
+  return min
+}
+
 /*
  * How far a loaded first page marks seen: its request time, or its newest
  * notification if that's later. This computer's clock can run behind the

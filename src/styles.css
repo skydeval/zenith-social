@@ -135,6 +135,9 @@ main:focus { outline: none; }
 .icon.icon-filled { fill: currentColor; stroke: none; }
 
 .shell { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+/* The wide layout, where the page runs under the phone's bars (the app turned sideways): clear of the status bar above and the gesture bar below, with the page's surface behind the status bar's icons (as phone.css does). */
+.shell:has(> .topbar) { padding-top: var(--inset-top); padding-bottom: var(--inset-bottom); }
+.shell:has(> .topbar)::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: var(--inset-top); background: var(--surface); z-index: 60; pointer-events: none; }
 
 .topbar {
   position: relative; z-index: 10; flex: none;
@@ -1258,7 +1261,9 @@ a.tag:hover { text-decoration: underline; }
 .post-codeblock-copy .icon { width: 16px; height: 16px; }
 /* The quote's own link covers the box; links inside it sit above. */
 .quote-open { position: absolute; inset: 0; border-radius: 12px; font-size: 0; color: transparent; }
-.quote a:not(.quote-open), .quote button { position: relative; z-index: 1; }
+.quote a:not(.quote-open), .quote button { z-index: 1; }
+/* Raised without a position of their own, they become relative; one that places itself (a player's start button, a GIF's toggle or ALT badge) keeps its own. */
+:where(.quote a:not(.quote-open), .quote button) { position: relative; }
 /* Media in a quote is itself: clicks and right-clicks reach the video, GIF or player, not the quote's link. */
 .quote .video, .quote .gif-box, .quote .player { z-index: 1; }
 
@@ -1446,7 +1451,7 @@ a.tag:hover { text-decoration: underline; }
  * scrolls, a column at a time.
  */
 .pad-x { padding-inline: 16px; }
-.deck-row { flex: 1; min-height: 0; display: flex; }
+.deck-row { flex: 1; min-height: 0; display: flex; padding-left: var(--inset-left); padding-right: var(--inset-right); }
 .menu-col {
   flex: 1; min-width: 0; overflow: hidden; display: flex; flex-direction: column; gap: 18px;
   padding: 14px 12px max(14px, var(--inset-bottom)) max(12px, var(--inset-left));

@@ -24,7 +24,7 @@ import {displayName, postPath, profilePath} from '../lib/paths'
 import {umbraeWalled} from '../lib/moderation'
 import {shareList} from '../lib/keep-same'
 import {alertPosters, boxPostAlerts, splitPostAlerts} from '../lib/post-alerts'
-import {addPage, AT_TOP_PX, countNew, keepAll, onlyNew, seenMark} from '../lib/notif-new'
+import {addPage, AT_TOP_PX, countNew, keepAll, newestTime, oldestTime, onlyNew, seenMark} from '../lib/notif-new'
 import {ago, fullDate, now} from '../lib/time'
 import {useApp} from '../state/api-context'
 import {openInDeck} from '../state/deck'
@@ -469,15 +469,21 @@ const aheadAt = new Map<string, number>()
  * shown in All doesn't go because a later read left it out.
  */
 const KEPT_ROWS = 150
-const KEPT_VERSION = 2
+const KEPT_VERSION = 3
+/*
+ * Pages read at once to close a gap under a fresh first page (see fillGap);
+ * past them, the older rows go, and come back as you scroll down.
+ */
+const GAP_PAGES = 8
 const keptKey = (did: string) => `zenith.notifications.all.${did}`
 function readKept(did: string): (NotificationsPage & {done?: boolean}) | undefined {
   try {
     const raw = localStorage.getItem(keptKey(did))
     const v = raw ? (JSON.parse(raw) as {notifications?: unknown; cursor?: unknown; v?: unknown}) : undefined
     if (!v || !Array.isArray(v.notifications)) return undefined
-    /* A cursor kept before All's pages were merged in time order goes on from the wrong places: its rows stay, and paging starts again from the top's. */
-    const cursor = typeof v.cursor === 'string' && v.v === KEPT_VERSION ? v.cursor : undefined
+    /* Rows kept before gaps were filled can hold one (days missing under the newest rows): read afresh instead. */
+    if (v.v !== KEPT_VERSION) return undefined
+    const cursor = typeof v.cursor === 'string' ? v.cursor : undefined
     return {notifications: v.notifications as NotificationView[], ...(cursor ? {cursor} : {}), requestedAt: 0}
   } catch {
     return undefined
@@ -601,6 +607,12 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
             }
             /* A view already shown: what's new goes into what it showed, nothing taken away, so coming back to it finds it current. */
             const merged = keepAll(onlyNew(page.notifications, now.notifications), now.notifications)
+            /* Wholly newer than what it showed: there may be a gap below, so the fresh page stands alone until the view is shown (which fills any gap). */
+            if (merged.replaced) {
+              firstPages.set(key, {...page, ahead: true})
+              if (m === 'public' && f.key === 'all') writeKept(bridge.clients.did, page.notifications, page.cursor)
+              return
+            }
             firstPages.set(key, {...now, notifications: merged.list, ...(merged.replaced ? {cursor: page.cursor, done: !page.cursor} : {})})
             if (m === 'public' && f.key === 'all') writeKept(bridge.clients.did, merged.list, merged.replaced ? page.cursor : now.cursor)
           },
@@ -622,6 +634,36 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
     return !page.cursor || emptyPages >= MAX_EMPTY_PAGES
   }
 
+  /*
+   * A fresh first page that doesn't reach back to the rows shown before it
+   * leaves a gap between them: with post alerts on, a page can hold only a
+   * few hours. The pages between are read now, rather than once every older
+   * row has been scrolled past, so the list has no days missing in its
+   * middle. If a few pages don't close it, the older rows go; they come
+   * back in their place as you scroll down.
+   */
+  const fillGap = async (gen: number, below: number, reachedFrom: number) => {
+    let reached = reachedFrom
+    try {
+      for (let i = 0; i < GAP_PAGES && reached > below; i++) {
+        const c = cursor()
+        if (!c || done()) break
+        const page = await fetchNotificationsPage(bridge, mode(), c, filter())
+        if (gen !== generation) return
+        setItems((prev) => addPage(prev, page.notifications))
+        setCursor(page.cursor)
+        setDone(atEnd(page))
+        reached = Math.min(reached, oldestTime(page.notifications))
+      }
+    } catch {
+      /* Offline, say: what's shown stays, and paging goes on from here when the end is reached. */
+      return
+    }
+    if (gen !== generation) return
+    if (reached > below && cursor() && !done()) setItems((prev) => prev.filter((n) => Date.parse(n.indexedAt) >= reached))
+    remember()
+  }
+
   const load = async (first: boolean) => {
     if (loading() || (!first && done())) return
     const gen = generation
@@ -633,6 +675,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
       if (first) {
         /* A first page over what was shown: added to it, nothing taken away; what's unchanged stays as it is. */
         const shown = items()
+        const below = newestTime(shown)
         const fresh = onlyNew(page.notifications, shown)
         const merged = keepAll(fresh, shown)
         /* Asked about: the kept rows near the top, not every row held, which would be a burst of lookups on each switch. */
@@ -643,6 +686,11 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
         if (merged.replaced || !cursor()) {
           setCursor(page.cursor)
           setDone(atEnd(page))
+        }
+        if (merged.replaced && shown.length) {
+          remember()
+          await fillGap(gen, below, oldestTime(page.notifications))
+          if (gen !== generation) return
         }
       } else {
         setItems((prev) => addPage(prev, page.notifications))
@@ -706,6 +754,7 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
     generation++
     setFresh(undefined)
     const shown = items()
+    const below = newestTime(shown)
     const incoming = onlyNew(page.notifications, shown)
     const merged = keepAll(incoming, shown)
     const had = new Set(shown.map((n) => n.id))
@@ -719,6 +768,11 @@ export function Notifications(props: {inColumn?: boolean; live?: () => boolean; 
     setLoading(false)
     remember()
     if (filter() === 'all') seeUpTo(seenMark(page))
+    if (merged.replaced && shown.length) {
+      const gen = generation
+      setLoading(true)
+      void fillGap(gen, below, oldestTime(page.notifications)).finally(() => gen === generation && setLoading(false))
+    }
   }
 
   let checking = false

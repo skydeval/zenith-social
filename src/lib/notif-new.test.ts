@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 
-import {addPage, countNew, keepAll, mergeFresh, onlyNew, newestTime, seenMark} from './notif-new'
+import {addPage, countNew, keepAll, mergeFresh, oldestTime, onlyNew, newestTime, seenMark} from './notif-new'
 
 const at = (iso: string) => ({indexedAt: iso})
 
@@ -81,5 +81,12 @@ describe('onlyNew: no shown row is taken away', () => {
     const more = [g('like-z', 'like', 'at://p/1', ['ann', 'old'], '2026-11-20T10:00:00Z')]
     const list = addPage(shown, more)
     expect(list.map((n) => [n.id, n.actorDids])).toEqual([['like-a', ['ann']], ['like-z', ['old']]])
+  })
+})
+
+describe('oldestTime', () => {
+  it('is the oldest parseable time, or Infinity for none', () => {
+    expect(oldestTime([at('2026-12-31T10:00:00Z'), at('bad'), at('2026-12-29T10:00:00Z')])).toBe(Date.parse('2026-12-29T10:00:00Z'))
+    expect(oldestTime([])).toBe(Infinity)
   })
 })
